@@ -81,7 +81,7 @@ await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: a
 await session.close();
 ```
 
-通话期间请避免读取Agent状态，改用事件：频繁读取时曾观察到通话提前结束。创建和停止要使用不同的Key。停止请求被接受，不表示Agent已经停止：请从`agents.get`读取`observedState`和`effectiveStoppedAt`。本地`closed`也不表示服务器已经撤销连接。
+通话期间读取Agent状态请不要比约每10秒一次更频繁，或者改用事件：频繁读取时曾观察到通话提前结束。创建和停止要使用不同的Key。停止请求被接受，不表示Agent已经停止：请从`agents.get`读取`observedState`和`effectiveStoppedAt`。本地`closed`也不表示服务器已经撤销连接。
 
 ## 常见问题
 

@@ -1,5 +1,5 @@
-// Generated from OneSay canonical specs. Source SHA-256: 8595001eed10f5fa56087cee0840cffbc26d186166f05a5f4a510c97c28943d6. DO NOT EDIT.
-export const SPEC_SHA256 = "8595001eed10f5fa56087cee0840cffbc26d186166f05a5f4a510c97c28943d6" as const;
+// Generated from OneSay canonical specs. Source SHA-256: 9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd. DO NOT EDIT.
+export const SPEC_SHA256 = "9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd" as const;
 export const GRANTS = [
   "organization.read",
   "capability.read",
@@ -136,7 +136,8 @@ export const ERROR_CODES = [
   "app_session_closed",
   "device_capability_report_missing",
   "device_capability_report_stale",
-  "device_capability_unavailable"
+  "device_capability_unavailable",
+  "service_unavailable"
 ] as const;
 export const BINARY_AUDIO_HEADER_BYTES = 32 as const;
 export const BINARY_AUDIO_FIELD_OFFSETS = {

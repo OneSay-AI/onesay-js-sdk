@@ -30,7 +30,7 @@
 **这个仓库是私有的**。访问权限由OneSay提供，`npm install`会用你的Git凭据获取它，这些凭据必须具备该权限。
 
 ```bash
-npm install github:OneSay-AI/onesay-js-sdk#v0.1.0
+npm install github:OneSay-AI/onesay-js-sdk#v0.1.1
 ```
 
 这个包没有发布到npm。

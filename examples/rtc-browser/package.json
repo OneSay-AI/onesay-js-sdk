@@ -6,6 +6,6 @@
     "start": "node serve.mjs"
   },
   "dependencies": {
-    "@onesay/sdk": "github:OneSay-AI/onesay-js-sdk#v0.1.0"
+    "@onesay/sdk": "github:OneSay-AI/onesay-js-sdk#v0.1.1"
   }
 }

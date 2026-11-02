@@ -2,6 +2,23 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.1 (preview)
+
+### Changed
+
+- **Update to this version.** It follows the current contract revision of OneSay's service.
+- **Known issues** are updated to our tests on the current service.
+
+### Added
+
+- **`service_unavailable`:** the service can answer that it is briefly unavailable, and the client now knows this error code.
+
+### Known issues
+
+- **Renewal errors still occur.** A long call's authority is renewed while it runs. On the current service, renewal errors occurred in two of the seven calls above and none of them ended a call; on the previous service, late renewals ended four of seven long calls early. Handle a call that ends early, for example by offering to start a new one.
+- **Reading an Agent's state during a call.** On the previous service, calls that read the Agent's state about every 0.65 seconds both ended early. On the current service, six calls that read it about every 10 seconds reached their planned end. During a call, read an Agent's state no more often than about every 10 seconds, or rely on the events.
+- **Call length.** A call cannot outlast the device's current authorization, which lasts 900 seconds and is not yet renewed during a call. An Agent asked for longer than the time left is cut to it: in our tests, 840 seconds asked gave between 797 and 826.
+
 ## 0.1.0 (preview)
 
 The first version. APIs may change during 0.x.

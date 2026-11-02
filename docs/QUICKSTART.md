@@ -81,7 +81,7 @@ await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: a
 await session.close();
 ```
 
-During a call, avoid reading the Agent's state and rely on the events: frequent reads have been seen to end calls. Use a different key for create and for stop. An accepted stop request does not mean the Agent has stopped: read `observedState` and `effectiveStoppedAt` from `agents.get`. A local `closed` does not mean the server has revoked the connection.
+During a call, read the Agent's state no more often than about every 10 seconds, or rely on the events: frequent reads have been seen to end calls. Use a different key for create and for stop. An accepted stop request does not mean the Agent has stopped: read `observedState` and `effectiveStoppedAt` from `agents.get`. A local `closed` does not mean the server has revoked the connection.
 
 ## If something goes wrong
 

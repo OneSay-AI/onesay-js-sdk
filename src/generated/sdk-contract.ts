@@ -1,4 +1,4 @@
-// Generated from OneSay canonical specs. Source SHA-256: 8595001eed10f5fa56087cee0840cffbc26d186166f05a5f4a510c97c28943d6. DO NOT EDIT.
+// Generated from OneSay canonical specs. Source SHA-256: 9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd. DO NOT EDIT.
 export const REALTIME_CONTROL_ENVELOPE = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.invalid/realtime/control-v1.schema.json",
@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
   "ping"
 ] as const;
 export const SDK_PACKAGE_NAME = "@onesay/sdk" as const;
-export const SDK_PACKAGE_VERSION = "0.1.0" as const;
+export const SDK_PACKAGE_VERSION = "0.1.1" as const;
 export const SDK_PACKAGE_LICENSE = "Apache-2.0" as const;
 export const SDK_ENVIRONMENTS = {
   "production": {

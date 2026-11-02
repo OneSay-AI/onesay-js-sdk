@@ -1,6 +1,6 @@
-// Generated from canonical specs 8595001eed10f5fa56087cee0840cffbc26d186166f05a5f4a510c97c28943d6. DO NOT EDIT.
+// Generated from canonical specs 9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd. DO NOT EDIT.
 import type { AuthorityRevision } from "./authority-revision.js";
-export const APPLICATION_SESSION_SPEC_SHA256 = "8595001eed10f5fa56087cee0840cffbc26d186166f05a5f4a510c97c28943d6";
+export const APPLICATION_SESSION_SPEC_SHA256 = "9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd";
 export const APPLICATION_SESSION_CONTRACT_DEPENDENCIES = {
   "device": {
     "symbol": "device"
