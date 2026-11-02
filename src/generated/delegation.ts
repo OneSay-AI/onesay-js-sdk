@@ -1,6 +1,6 @@
-// Generated from canonical Delegation specs 9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd. DO NOT EDIT.
+// Generated from canonical Delegation specs 2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6. DO NOT EDIT.
 import type { AppSessionSelector, CreateAppSessionRequest } from "./application-session.ts";
-export const DELEGATION_SPEC_SHA256 = "9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd";
+export const DELEGATION_SPEC_SHA256 = "2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6";
 export const DELEGATION_LIMITS = {"max_ttl_seconds":900,"max_bindings":16,"max_request_bytes":32768,"max_response_bytes":131072,"json_max_tokens":32768,"json_max_depth":32} as const;
 type ActionRoomCreateInput = { "project_id": string; "environment_id": string; "name": string; "max_participants": number; "ttl_seconds"?: number; "metadata"?: Record<string, string> };
 type ActionRoomCloseInput = { "room_id": string };

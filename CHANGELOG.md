@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.2 (preview)
+
+### Changed
+
+- **Update to this version.** It follows the current contract revision of OneSay's service; until you update, the current service refuses requests that carry the package's `SPEC_SHA256` with 409 `capability_registry_mismatch`, which retrying does not fix.
+- The SDK's APIs and behaviour are unchanged from 0.1.1, and so are its known issues.
+
 ## 0.1.1 (preview)
 
 ### Changed

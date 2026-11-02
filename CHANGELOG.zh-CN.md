@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.2（预览版）
+
+### 变更
+
+- **请更新到这个版本**。它跟随OneSay服务当前的契约版本；更新之前，当前服务会拒绝带着这个包`SPEC_SHA256`的请求并返回409 `capability_registry_mismatch`，重试也无法解决。
+- SDK的接口和行为与0.1.1相同，已知问题也相同。
+
 ## 0.1.1（预览版）
 
 ### 变更

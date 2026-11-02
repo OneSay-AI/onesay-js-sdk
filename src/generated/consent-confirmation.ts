@@ -1,7 +1,7 @@
-// Generated from canonical specs 9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd. DO NOT EDIT.
+// Generated from canonical specs 2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6. DO NOT EDIT.
 import type { AppSessionResource, AppSessionSelector, AuthorityTimestamp, CreateAppSessionRequest, ReplaceApplicationRequirementsInput } from "./application-session.ts";
 import type { ConsentExecutionBinding, CreateDelegationRequest, DelegationSelector } from "./delegation.ts";
-export const CONSENT_SPEC_SHA256 = "9ad51f9e74b80e0c0e3171156a09e99e40bcc44c583f7ac2b2eb4992913e88dd";
+export const CONSENT_SPEC_SHA256 = "2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6";
 export const CONSENT_LIMITS = {
   "pending_max_ttl_seconds": 300,
   "max_request_bytes": 32768,

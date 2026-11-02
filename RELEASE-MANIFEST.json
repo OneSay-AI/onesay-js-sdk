@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "onesay-js-sdk",
-  "version": "v0.1.1",
+  "version": "v0.1.2",
   "files": [
     {
       "path": ".gitignore",
@@ -10,13 +10,13 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 3613,
-      "sha256": "682219ce33bb09f7000e6458f3ff1890a97ceca991653c550724afe0c6a53a88"
+      "bytes": 3989,
+      "sha256": "23c95dc42e11208bd537c3a92ed2b7573527e3359bef0a41bde0cd4ae0801cda"
     },
     {
       "path": "CHANGELOG.zh-CN.md",
-      "bytes": 3585,
-      "sha256": "da4f303b3aa089b3c603c76a0211dddc1701f8e669c2996c14c5fb4c923b0183"
+      "bytes": 3910,
+      "sha256": "7529b0f3dd5ad56d2683e07f409efd044f5c7639ed2124822e808d59a3d42eec"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -41,12 +41,12 @@
     {
       "path": "README.md",
       "bytes": 4841,
-      "sha256": "339ed82c0c4adc0ca1db97a69d1f62b88a34c1e7322a9fbccc11441ea0713e82"
+      "sha256": "0f9233af78775da760e6b7926efabe946da93ccaad521f63b095fbc80b4c9d94"
     },
     {
       "path": "README.zh-CN.md",
       "bytes": 4804,
-      "sha256": "82a8a56b49e2cee9dddc1b83ffe71122bf7457f63813e8887d72fc37c56c2d3f"
+      "sha256": "c79ef51383a050e7ec45df0e0929a428760867f1cbd8141071d09ef630b0db82"
     },
     {
       "path": "SECURITY.md",
@@ -141,7 +141,7 @@
     {
       "path": "examples/rtc-browser/package.json",
       "bytes": 216,
-      "sha256": "62cfcbdbdca92ee7dcd14cc8328371b7a6cc30cfe93e7165a13d7b19c1128e5a"
+      "sha256": "edc819155902461ed6862cfe00c6b62c72e2c68fde4bffb7d269095711d52fde"
     },
     {
       "path": "examples/rtc-browser/sample.mjs",
@@ -161,12 +161,12 @@
     {
       "path": "package-lock.json",
       "bytes": 7048,
-      "sha256": "3b0143d36e8ed87a4a532474cf5217467d8353992c0959a4ca5ad93369847746"
+      "sha256": "b18eb298a27a62fccc3b8d844b495699a0d58908254300e5e32bdd4362ff6978"
     },
     {
       "path": "package.json",
       "bytes": 1078,
-      "sha256": "bad7e5a68fcc8e1e2fec479392efb5a96ebae174deef0b3ae4f466399c970b20"
+      "sha256": "87390ea14ec5a9b6c33420f63750df51378592b339f0acaae5b1eec90203f895"
     },
     {
       "path": "scripts/build.mjs",
@@ -216,52 +216,52 @@
     {
       "path": "src/generated/application-session.ts",
       "bytes": 89978,
-      "sha256": "3ca790cec5b5f96de2fd2fdc7417c09969cce7127954276ed876fd4e9d56d565"
+      "sha256": "d778fa68de6d4bd9ea09b6fd5a681daf794aaccc3beb2bf8cbd75f048ff2bb1f"
     },
     {
       "path": "src/generated/authority-revision.ts",
       "bytes": 1569,
-      "sha256": "c445e37fca819565016fd916f6068fb14915951a8150c68b16e3c04e349c91dd"
+      "sha256": "cffbd234dce7cf01d13613054a90511324f1e6432f274e9736873f7d3542fcab"
     },
     {
       "path": "src/generated/consent-client.ts",
       "bytes": 5442,
-      "sha256": "833ea7e62334246cfaef093e1c2ba0349cb9086b6050dc4153ef321bdf4140fc"
+      "sha256": "98a6868f57f92970d520522c8f7bd2c94fed1f1a9f65b31b02228115cbea1936"
     },
     {
       "path": "src/generated/consent-confirmation.ts",
       "bytes": 166898,
-      "sha256": "a5503f2301c874dd16ae5427e4413d82bed96e1eded42735ca300d837c64da9d"
+      "sha256": "9304f29657af2dcf5dcd45e769a065d7eccf69ad68dd8c55fe95fe8b193e09a3"
     },
     {
       "path": "src/generated/delegation-execution.ts",
       "bytes": 1491,
-      "sha256": "bbb5344387716db3d2ff35710fb469c20562d28cadf8e13c7c6034e78ba63901"
+      "sha256": "e897b406ff0da1bbac6571f5fa57efd7eaafc8964c6835d40d37a31832a177e8"
     },
     {
       "path": "src/generated/delegation.ts",
       "bytes": 75669,
-      "sha256": "ab7ecbc9dfe4e7816efa311abf856a374a25449f703db9c1524c4886bc663698"
+      "sha256": "85a05119b3a4a9c5b2bbaf32687d79a5abbdbc111a6c890a81b1abeae02f71d8"
     },
     {
       "path": "src/generated/http-idempotency.ts",
       "bytes": 642,
-      "sha256": "a76469afc3408895d732e980b0344b7e35cb77dd30d8754ce793be9444d4d8ac"
+      "sha256": "d742316df7d23207a52a779ed84fe434ea5ec00a26a9f07921b683007c268b54"
     },
     {
       "path": "src/generated/rtc-connections.ts",
       "bytes": 67234,
-      "sha256": "f59b2d57d457e17bece93aa138a9a00d4706c9e636bf32f64199179ecb0b50f1"
+      "sha256": "4bc2970e53030c45e4cee9fa4eec4aff1c7584bf2d80c864d460710d116aa0ea"
     },
     {
       "path": "src/generated/sdk-contract.ts",
       "bytes": 16187,
-      "sha256": "4c62c2d85799cf027f1c31725e6a237949a066718aa2b73613a6c2274237970e"
+      "sha256": "87d963e9a4fbd7f1b05994bbc888d34b050405cb0d99bb5392967d7b6f62b614"
     },
     {
       "path": "src/generated/spec-meta.ts",
       "bytes": 4363,
-      "sha256": "e7cc300c6333cd4be39dfeb50e60e83539a38ee157d29a79f4fad01648e02696"
+      "sha256": "d006a7c40622af56012440dcda401de05096a72cd77d087ce33f0a6ae7c1b0f3"
     },
     {
       "path": "src/index.ts",
