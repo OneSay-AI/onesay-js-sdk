@@ -1,0 +1,108 @@
+<picture><source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/banner-dark-640.png"><source media="(prefers-color-scheme: light) and (max-width: 600px)" srcset="assets/banner-light-640.png"><source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-1280.png"><img alt="OneSay JavaScript SDK：面向Web和Node.js应用的实时语音" src="assets/banner-light-1280.png" width="100%"></picture>
+
+# OneSay JavaScript SDK
+
+为你的Web或Node.js应用加上OneSay语音：语音任务、RTC实时会话和AI Agent控制，使用TypeScript编写。
+
+**预览版** · TypeScript · [English](README.md) | [简体中文](README.zh-CN.md)
+
+> 预览期间API可能变化。
+
+## 功能
+
+| 能力 | 内容 |
+| --- | --- |
+| 语音任务 | Realtime WebSocket传输，提供带类型的事件和错误、确认、积压与重放，以及有上限的重连 |
+| 音频 | 发送你已经采集好的PCM16LE音频；转换工具处理你提供的采样缓冲区 |
+| RTC会话 | 加入房间，发布麦克风，接收音频，刷新和关闭会话 |
+| RTC RPC和数据轨道 | 在房间里进行明确的RPC调用和使用数据轨道的代码。OneSay服务端目前报告数据包和数据轨道尚未提供，RPC在这种情况下的表现我们还没有验证 |
+| AI Agent | 在房间里创建、读取和停止Agent |
+| Control API | 环境选择、Token提供器认证和有上限的请求 |
+
+## 环境要求
+
+- **Node.js 24**是我们测试使用的版本，其他版本未经测试。
+- **浏览器：** 这个包自带的测试在Node.js中运行，发布版本还没有在浏览器中运行过。
+- **OneSay账号和项目，以及OneSay提供给你的Control API和Realtime地址。** 请把它们传给`setCustomEndpoints`，并使用`environment: "custom"`。生产环境目前尚未开放。
+
+## 安装
+
+**这个仓库是私有的**。访问权限由OneSay提供，`npm install`会用你的Git凭据获取它，这些凭据必须具备该权限。
+
+```bash
+npm install github:OneSay-AI/onesay-js-sdk#v0.1.0
+```
+
+这个包没有发布到npm。
+
+## 快速入门
+
+用一个返回当前Token的函数创建客户端，然后连接到已经创建好的房间。
+
+```ts
+import { OneSayClient, setCustomEndpoints } from "@onesay/sdk";
+
+setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl });
+
+const client = new OneSayClient({
+  environment: "custom",
+  tokenProvider: async () => fetchTokenFromYourServer(),
+});
+
+const session = await client.rtc.connect({
+  roomId,
+  appSessionId,
+  idempotencyKey: connectionRequestKey,
+  timeoutMs: 15000,
+});
+
+// ...
+
+await session.close();
+```
+
+在调用`setCustomEndpoints`之前，`environment: "custom"`会被拒绝，错误信息会说明这一点。
+
+`fetchTokenFromYourServer`由你实现：浏览器绝不能持有平台密钥。`close()`会先在本地断开，再请求服务器撤销连接，所以`revoking`状态并不表示撤销已经生效。需要用户同意的操作会返回要求用户同意的响应：完成确认后再重试。
+
+如需了解一次AI Agent通话从启动到停止的全过程，请阅读[快速入门](docs/QUICKSTART.zh-CN.md)。
+
+## 示例
+
+请见[`examples`](examples)：
+
+| 示例 | 内容 |
+| --- | --- |
+| [`examples/canonical-pcm.ts`](examples/canonical-pcm.ts) | 准备待发送的PCM |
+| [`examples/node-raw-pcm.ts`](examples/node-raw-pcm.ts) | 从Node.js发送原始PCM |
+| [`examples/rtc-agents.ts`](examples/rtc-agents.ts) | 创建和停止Agent |
+
+## 文档
+
+- [快速入门：在浏览器里进行AI Agent通话](docs/QUICKSTART.zh-CN.md)
+- [SDK参考（英文）](docs/REFERENCE.md)
+- [更新日志](CHANGELOG.zh-CN.md)
+
+`SDK_PUBLIC_API_OPERATIONS`描述Control API的请求结构，不代表这个包封装的范围：有类型的客户端见“功能”一节，其他操作在这里没有类型化的客户端。
+
+## 安全
+
+请假定SDK、它的协议和它处理的所有连接材料都是公开的，都可能被不受信任的客户端复现。SDK里的检查不授予任何权限：OneSay服务器对每个客户端都执行相同的检查，包括绕过这个SDK的客户端。
+
+绝不要把平台或服务商的密钥写进应用，也不要在日志里记录真实凭据。
+
+报告安全漏洞请见[SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
+
+## 参与贡献
+
+请见[CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)。
+
+## 联系方式
+
+关于这个SDK的问题：`sdk@onesay.com`。报告安全问题：`security@onesay.com`，见[SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
+
+## 许可证
+
+OneSay自己的源代码采用Apache License 2.0，详见[LICENSE](LICENSE)和[NOTICE](NOTICE)。
+
+这个SDK使用的第三方软件包保留各自的许可证，其中包括`livekit-client`，并列在[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)中。

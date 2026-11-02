@@ -1,0 +1,43 @@
+{
+  "name": "@onesay/sdk",
+  "version": "0.1.0",
+  "description": "OneSay JavaScript SDK: realtime voice for web and Node.js apps",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OneSay-AI/onesay-js-sdk.git"
+  },
+  "type": "module",
+  "dependencies": {
+    "livekit-client": "2.22.3"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.examples.json",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
+    "prepare": "npm run build",
+    "prepublishOnly": "node -e \"console.error('This package is not published to npm.');process.exit(1)\""
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

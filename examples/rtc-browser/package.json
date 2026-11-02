@@ -1,0 +1,11 @@
+{
+  "name": "onesay-rtc-browser-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "@onesay/sdk": "github:OneSay-AI/onesay-js-sdk#v0.1.0"
+  }
+}

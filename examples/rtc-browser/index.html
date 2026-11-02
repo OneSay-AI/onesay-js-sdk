@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="developer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OneSay RTC example</title>
+<link rel="stylesheet" href="/style.css">
+<nav id="languages" aria-label="Language" data-i18n-label="language"><a href="?lang=en" hreflang="en" lang="en" data-locale="en">English</a> <a href="?lang=zh-CN" hreflang="zh-CN" lang="zh-CN" data-locale="zh-CN">中文</a> <a href="?lang=ja" hreflang="ja" lang="ja" data-locale="ja">日本語</a></nav>
+<h1 data-i18n="title">OneSay RTC example</h1>
+<p data-i18n="intro">Uses the independently installed OneSay package and its public RTC API. This page creates no resources or permission by itself.
+Supply existing authorized resources and a short-lived Human/AppSession token. Never enter a Platform or Provider API key.</p>
+<p data-i18n="services">Task service: audio is submitted to an explicit Task and produces Task/Artifact results. RTC service: Room audio/data uses RTC publications;
+Agents require an explicit selected publication set. Creating a Room or connecting RTC does not create a Task or an Agent.</p>
+<label><span data-i18n="token">Short-lived token</span> <input id="token" type="password" maxlength="8192" autocomplete="off"></label>
+<button id="credential" type="button" data-i18n="useToken">Use token in memory</button>
+<p data-i18n="options">Enter one operation's public SDK options. Keep the original mutation key after a failure; do not replace it to retry.
+Examples and complete policy fields are in README.md. No operation starts on page load.</p>
+<label><span data-i18n="optionsLabel">Operation options</span><br><textarea id="input" rows="12" cols="90" spellcheck="false">{}</textarea></label>
+<p id="operations"></p><button id="cancel" type="button" data-i18n="cancel">Cancel local waiting</button>
+<p data-i18n="state">Local connection state (not server authorization or effective revoke):</p>
+<pre id="connection-state" aria-live="polite" data-i18n-initial="notConnected">Not connected.</pre>
+<pre id="result" aria-live="polite" data-i18n-initial="resultInitial">Not connected. No media permission requested.</pre>
+<!-- The server supplies an import map for the installed package. -->
+<!--IMPORT_MAP-->
+<script type="module" src="/app.mjs"></script>
+</html>

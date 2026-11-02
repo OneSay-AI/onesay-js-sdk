@@ -1,0 +1,25 @@
+# Changelog
+
+[English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
+
+## 0.1.0 (preview)
+
+The first version. APIs may change during 0.x.
+
+### Added
+
+- **Voice tasks:** the Realtime WebSocket transport, with typed events and errors, acknowledgements, backlog and replay, and bounded reconnect.
+- **Audio:** send PCM16LE audio you have already captured, with conversion utilities for the sample buffers you supply.
+- **RTC sessions:** join a room, publish a microphone, receive audio, and refresh and close the session.
+- **RTC RPC and data tracks** in a room: the code is here, and OneSay's server reports packets and data tracks as not offered today.
+- **AI Agents:** create, read and stop an Agent in a room.
+- **Control API:** environment selection, token-provider authentication and bounded requests.
+
+### Known limits
+
+- Use the URLs OneSay gives you: `setCustomEndpoints`, with `environment: "custom"`. Production is not offered yet.
+- This package's own tests run on Node.js 24. It has not been run in a browser as published.
+- The package is not on npm.
+- **Calls can end early when a renewal is late.** A long call's authority is renewed while it runs; when a renewal is late, the call ends before its planned end. On the previous version of our service this happened in four of seven long calls, after 166 to 460 seconds, including calls that read the Agent's state only about every 10 seconds. The one long call on the current version did not end early, but one call does not show the issue is gone. Handle a call that ends early, for example by offering to start a new one.
+- **Frequent reads during a call may end it early.** Reading an Agent's state many times a second during a call made early ends more likely in our tests: reading about every 0.65 seconds, neither of two calls reached its planned end; about every 10 seconds, one of three; with no reads, three of four, the fourth ending 7 seconds after the Agent started for a reason we have not found. These are small samples. During a call, avoid reading an Agent's state; rely on the events.
+- **Call length.** A call cannot outlast the device's current authorization, which lasts 900 seconds, and it is not yet renewed during a call. An Agent asked for longer than the time left is cut to it: in our test, 840 seconds asked gave 826.

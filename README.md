@@ -1,0 +1,108 @@
+<picture><source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/banner-dark-640.png"><source media="(prefers-color-scheme: light) and (max-width: 600px)" srcset="assets/banner-light-640.png"><source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-1280.png"><img alt="OneSay JavaScript SDK: realtime voice for web and Node.js apps" src="assets/banner-light-1280.png" width="100%"></picture>
+
+# OneSay JavaScript SDK
+
+Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions and control of AI Agents, in TypeScript.
+
+**Preview** · TypeScript · [English](README.md) | [简体中文](README.zh-CN.md)
+
+> APIs may change while this SDK is in preview.
+
+## Features
+
+| Capability | What you get |
+| --- | --- |
+| Voice tasks | The Realtime WebSocket transport, with typed events and errors, acknowledgements, backlog and replay, and bounded reconnect |
+| Audio | Send PCM16LE audio you have already captured; conversion utilities work on the sample buffers you supply |
+| RTC sessions | Join a room, publish a microphone, receive audio, and refresh and close the session |
+| RTC RPC and data tracks | Code for explicit RPC calls and data tracks in a room. OneSay's server reports packets and data tracks as not offered today, and we have not verified RPC against it |
+| AI Agents | Create, read and stop an Agent in a room |
+| Control API | Environment selection, token-provider authentication and bounded requests |
+
+## Requirements
+
+- **Node.js 24** is the version we test with. Other versions are untested.
+- **Browsers:** this package's own tests run in Node.js, and it has not been run in a browser as published.
+- **A OneSay account and project, and the Control API and Realtime URLs OneSay gives you.** Pass them to `setCustomEndpoints`, and use `environment: "custom"`. Production is not offered yet.
+
+## Installation
+
+**This repository is private.** OneSay gives you access, and `npm install` fetches it with your Git credentials, which must have that access.
+
+```bash
+npm install github:OneSay-AI/onesay-js-sdk#v0.1.0
+```
+
+The package is not on npm.
+
+## Quick start
+
+Create a client with a function that returns a current token, then connect to a room you have already created.
+
+```ts
+import { OneSayClient, setCustomEndpoints } from "@onesay/sdk";
+
+setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl });
+
+const client = new OneSayClient({
+  environment: "custom",
+  tokenProvider: async () => fetchTokenFromYourServer(),
+});
+
+const session = await client.rtc.connect({
+  roomId,
+  appSessionId,
+  idempotencyKey: connectionRequestKey,
+  timeoutMs: 15000,
+});
+
+// ...
+
+await session.close();
+```
+
+Until you call `setCustomEndpoints`, `environment: "custom"` is refused with an error that names it.
+
+`fetchTokenFromYourServer` is yours: browsers must never hold a platform secret. `close()` disconnects locally before it asks the server to revoke the connection, so a `revoking` state does not yet mean the revocation has taken effect. An action that needs user consent answers with a Consent-required response: complete the confirmation, then retry.
+
+For a call with an AI Agent from start to stop, read the [quickstart](docs/QUICKSTART.md).
+
+## Examples
+
+See [`examples`](examples):
+
+| Example | Shows |
+| --- | --- |
+| [`examples/canonical-pcm.ts`](examples/canonical-pcm.ts) | Preparing PCM for sending |
+| [`examples/node-raw-pcm.ts`](examples/node-raw-pcm.ts) | Sending raw PCM from Node.js |
+| [`examples/rtc-agents.ts`](examples/rtc-agents.ts) | Creating and stopping an Agent |
+
+## Documentation
+
+- [Quickstart: an AI Agent call in the browser](docs/QUICKSTART.md)
+- [SDK reference](docs/REFERENCE.md)
+- [Changelog](CHANGELOG.md)
+
+`SDK_PUBLIC_API_OPERATIONS` describes the Control API's request shapes. It is not a list of what this package wraps: the typed clients are those under Features, and any other operation has no typed client here.
+
+## Security
+
+Assume the SDK, its protocols and any connection material it handles are public and can be reproduced by untrusted clients. Checks in the SDK grant no authorization: OneSay's servers apply the same checks to every client, including clients that bypass this SDK.
+
+Never embed platform or provider secrets in an application, and never log real credentials.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contact
+
+Questions about this SDK: `sdk@onesay.com`. Security reports: `security@onesay.com`, as [SECURITY.md](SECURITY.md) says.
+
+## License
+
+OneSay's own source is under the Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+This SDK uses third-party packages under their own licences, among them `livekit-client`. They are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
