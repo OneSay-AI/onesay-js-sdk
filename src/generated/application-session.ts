@@ -1,6 +1,6 @@
-// Generated from canonical specs 2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6. DO NOT EDIT.
+// Generated from canonical specs 72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf. DO NOT EDIT.
 import type { AuthorityRevision } from "./authority-revision.js";
-export const APPLICATION_SESSION_SPEC_SHA256 = "2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6";
+export const APPLICATION_SESSION_SPEC_SHA256 = "72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf";
 export const APPLICATION_SESSION_CONTRACT_DEPENDENCIES = {
   "device": {
     "symbol": "device"
@@ -2423,10 +2423,17 @@ const wirePolicy = {
     ],
     "AppSessionResource": [
       {
+        "when_absent": "device_id",
         "start": "created_at",
         "end": "expires_at",
         "relation": "positive_at_most",
         "seconds": 1200
+      },
+      {
+        "when_present": "device_id",
+        "start": "created_at",
+        "end": "expires_at",
+        "relation": "lt"
       },
       {
         "when": {
@@ -2514,6 +2521,9 @@ const wirePolicy = {
       "created_at",
       "expires_at"
     ],
+    "nondecreasing_when_present": {
+      "expires_at": "device_id"
+    },
     "unordered_grant_field": "authorizing_grants",
     "same_state": "allowed-only-with-unchanged-immutable-bindings-and-terminal-time",
     "failed_observation": "retain-last-accepted-snapshot-no-overwrite-or-refresh",
@@ -2712,7 +2722,7 @@ function validAuthorityTimestamp(value: unknown): value is string {
   return second < 60 || (utcMinute === 1439 && day === monthDays) || (utcMinute === -1 && day === 1);
 }
 
-type WireTimeRule = { start: string; end: string; relation: string; seconds?: number; when?: Record<string, string> };
+type WireTimeRule = { start: string; end: string; relation: string; seconds?: number; when?: Record<string, string>; when_present?: string; when_absent?: string };
 function wireField(value: Record<string, unknown>, path: string): unknown {
   let item: unknown = value;
   for (const key of path.split('.')) {
@@ -2756,6 +2766,7 @@ function validWireRelations(name: string, value: Record<string, unknown>): boole
   }
   for (const rule of (own(timeRules, name) ? timeRules[name]! : [])) {
     if (rule.when && !Object.entries(rule.when).every(([path, expected]) => wireField(value, path) === expected)) continue;
+    if ((rule.when_present !== undefined && wireField(value, rule.when_present) === null) || (rule.when_absent !== undefined && wireField(value, rule.when_absent) !== null)) continue;
     if (!wireTimeRelation(rule, wireField(value, rule.start), wireField(value, rule.end))) return false;
   }
   const freshnessRules = wirePolicy.freshness_rules as Record<string, { report: string; expiry: string; evaluated: string; entries: string }>;
@@ -2799,7 +2810,9 @@ export function validateAppSessionSnapshotTransitionJSON(previousWire: string | 
     for (const field of wirePolicy.snapshot_transitions.immutable_fields) {
       const left = wireField(previous, field), right = wireField(next, field);
       if (wirePolicy.snapshot_transitions.time_fields.includes(field)) {
-        if (!wireTimeRelation({ start: '', end: '', relation: 'eq' }, left, right)) return false;
+        const nondecreasing = (wirePolicy.snapshot_transitions as { nondecreasing_when_present?: Record<string, string> }).nondecreasing_when_present ?? {};
+        const relation = Object.hasOwn(nondecreasing, field) && wireField(previous, nondecreasing[field]!) !== null ? 'lte' : 'eq';
+        if (!wireTimeRelation({ start: '', end: '', relation }, left, right)) return false;
       } else if (field === wirePolicy.snapshot_transitions.unordered_grant_field) {
         const normalized = (value: unknown) => (value as GrantRevisionBinding[]).map(item => [item.grant_id, item.revision] as const).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
         if (wireStable(normalized(left)) !== wireStable(normalized(right))) return false;

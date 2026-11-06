@@ -2,6 +2,25 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.5 (preview)
+
+This is the first JavaScript release after 0.1.2: 0.1.3 and 0.1.4 were not released for JavaScript, and the version number follows the ESP32 SDK's. It carries the change prepared as 0.1.3 and one fix.
+
+### Changed
+
+- **Update to this version.** It follows the current contract revision of OneSay's service. A device's AppSession is no longer limited to 1,200 seconds, and its expiry can move later while it runs; 0.1.2 refuses such an AppSession when it reads one. Until you update, the current service also refuses requests that carry the package's `SPEC_SHA256` with 409 `capability_registry_mismatch`, which retrying does not fix.
+
+### Fixed
+
+- **An Agent whose expiry is later than the length you asked for is accepted.** `client.rtc.agents.create` accepted an Agent only when its `expires_at` was no later than its `created_at` plus the `max_duration_seconds` you asked for. It now accepts a later `expires_at` up to 1,200 seconds after `created_at`, as the service may give an Agent more time than asked. A reply past that limit is still refused.
+- Nothing else in the code changed.
+
+### Known issues
+
+- **The Agent can leave in the middle of a call.** On the current service, renewing the Agent's authorization during a call occasionally fails (the service answers `unavailable`), and when the current authorization runs out the Agent is removed from the Room. End the call and start a new one. A service update that removes this in-call renewal is planned.
+- **What you say to an Agent is transcribed, and the text appears in the Room.**
+- Renewal errors and reading an Agent's state during a call are as in 0.1.1.
+
 ## 0.1.2 (preview)
 
 ### Changed

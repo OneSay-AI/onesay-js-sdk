@@ -9,7 +9,7 @@
 ## 准备工作
 
 - OneSay账号和项目，并有Agent额度，以及OneSay提供给你的Control API和Realtime地址。
-- 你自己的服务器，用来返回短期Token。浏览器绝不能持有平台密钥。
+- 已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取，绝不能是API密钥（见[README](../README.zh-CN.md#快速入门)）。浏览器绝不能持有平台密钥。目前还不支持在你自己的页面上登录，请随账号向OneSay咨询。
 - 通过控制台或API创建的房间、AppSession和麦克风的音频源。
 
 ## 1. 创建客户端

@@ -2,6 +2,25 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.5（预览版）
+
+这是0.1.2之后的第一个JavaScript版本：JavaScript没有发布0.1.3和0.1.4，版本号与ESP32 SDK保持一致。它包含原先为0.1.3准备的变更和一项修复。
+
+### 变更
+
+- **请更新到这个版本**。它跟随OneSay服务当前的契约版本。设备的AppSession不再限制在1200秒以内，它的到期时间也可以在运行中延后；0.1.2读到这样的AppSession时会拒绝它。更新之前，当前服务还会拒绝带着这个包`SPEC_SHA256`的请求并返回409 `capability_registry_mismatch`，重试也无法解决。
+
+### 修复
+
+- **Agent的到期时间晚于你请求的时长时也会被接受**。`client.rtc.agents.create`此前只接受`expires_at`不晚于`created_at`加上你请求的`max_duration_seconds`的Agent；现在接受更晚的`expires_at`，上限是`created_at`之后1200秒，因为服务给Agent的时间可以比请求的更长。超过这个上限的应答仍会被拒绝。
+- 代码没有其他变化。
+
+### 已知问题
+
+- **Agent可能在通话中途离开**。在当前服务上，通话期间续期Agent的授权偶尔会失败（服务返回`unavailable`），当前授权到期后，Agent会被移出房间。请结束通话，重新开始一次。计划中的服务更新会去掉这种通话中的续期。
+- **你对Agent说的话会被转写，转写文本会出现在房间里**。
+- 续期错误和通话期间读取Agent状态的情况与0.1.1相同。
+
 ## 0.1.2（预览版）
 
 ### 变更

@@ -9,7 +9,7 @@ This guide connects a browser to a room, publishes the microphone, starts an AI 
 ## What you need
 
 - A OneSay account and project with an Agent allowance, and the Control API and Realtime URLs OneSay gives you.
-- A server of your own that returns a short-lived token. A browser must never hold a platform secret.
+- The signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service, never an API key (see the [README](../README.md#quick-start)). A browser must never hold a platform secret. Signing in from your own page is not offered yet: ask OneSay about it with your account.
 - A Room, an AppSession and a Source for the microphone, created through the Console or the API.
 
 ## 1. Create the client

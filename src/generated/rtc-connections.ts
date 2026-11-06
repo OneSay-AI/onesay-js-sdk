@@ -1,5 +1,5 @@
-// Generated from canonical specs 2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6. DO NOT EDIT.
-export const RTC_SPEC_SHA256 = "2aba675c833e9cc5a384996cd259e900024f48a21f91649cac6456d9bc4eeec6";
+// Generated from canonical specs 72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf. DO NOT EDIT.
+export const RTC_SPEC_SHA256 = "72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf";
 export const RTC_CONNECTION_LIMITS = {"max_material_ttl_seconds":60,"max_wire_bytes":32768,"json_max_depth":16,"json_max_tokens":256} as const;
 export const RTC_DATA_TRACK_LIMITS = {"min_frame_bytes":1,"max_frame_bytes":8192,"max_native_wire_bytes":9216,"max_frames_per_second":60,"frame_burst":8,"max_bytes_per_second":524288,"byte_burst":65536} as const;
 export type RTCConnectionID = string;
@@ -207,7 +207,7 @@ function validRealtimeTimestamp(value: unknown): value is string {
   return second < 60 || (utcMinute === 1439 && day === monthDays) || (utcMinute === -1 && day === 1);
 }
 
-type WireTimeRule = { start: string; end: string; relation: string; seconds?: number; when?: Record<string, string> };
+type WireTimeRule = { start: string; end: string; relation: string; seconds?: number; when?: Record<string, string>; when_present?: string; when_absent?: string };
 const validAuthorityTimestamp = validRealtimeTimestamp;
 function wireTimeParts(value: unknown): [number, number] | null {
   if (typeof value !== 'string' || !validAuthorityTimestamp(value) || value.length > 30 || !value.endsWith('Z')) return null;

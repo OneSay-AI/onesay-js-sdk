@@ -1,6 +1,6 @@
 # RTC browser example
 
-A plain browser page on the public OneSay API: one named button per operation, with its options in a JSON field. It imports no native Room, Track or token API.
+A plain browser page on the public OneSay API: one named button per operation, with its options in a JSON field. It imports no native Room, track or token API.
 
 **It has not been run in a browser as published.** Packets and data tracks are not offered by OneSay's server today, so those buttons report a refusal.
 
@@ -12,6 +12,8 @@ Put the URLs OneSay gave you at the top of `app.mjs`, then:
 npm install
 npm start
 ```
+
+`npm install` fetches the private SDK over HTTPS with your Git credentials, which must have access to it.
 
 Use existing authorized Room, AppSession, Source and publication IDs. Get a short-lived token from your own application's login, and paste it into the page. Never put a long-lived secret in a page.
 

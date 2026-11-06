@@ -27,11 +27,13 @@
 
 ## 安装
 
-**这个仓库是私有的**。访问权限由OneSay提供，`npm install`会用你的Git凭据获取它，这些凭据必须具备该权限。
+**这个仓库是私有的**。访问权限由OneSay提供，`npm install`会通过HTTPS用你的Git凭据获取它，这些凭据必须具备该权限（例如在Git凭据助手中保存的GitHub个人访问Token）。
 
 ```bash
-npm install github:OneSay-AI/onesay-js-sdk#v0.1.2
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.5
 ```
+
+npm更短的`github:OneSay-AI/onesay-js-sdk`写法通过SSH获取，需要在你的GitHub账号上配置SSH密钥。
 
 这个包没有发布到npm。
 
@@ -63,7 +65,7 @@ await session.close();
 
 在调用`setCustomEndpoints`之前，`environment: "custom"`会被拒绝，错误信息会说明这一点。
 
-`fetchTokenFromYourServer`由你实现：浏览器绝不能持有平台密钥。`close()`会先在本地断开，再请求服务器撤销连接，所以`revoking`状态并不表示撤销已经生效。需要用户同意的操作会返回要求用户同意的响应：完成确认后再重试。
+`fetchTokenFromYourServer`由你实现：浏览器绝不能持有平台密钥。在浏览器中，`tokenProvider`返回已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取（授权码加PKCE，通过你所在环境的登录客户端）。它绝不能是API密钥：`OneSayClient`会拒绝`apiKey`选项（`authentication_required`），`tokenProvider`返回API密钥时会以`token_invalid`失败。SDK每次发起Control API请求都会重新调用`tokenProvider`，所以请返回当前有效的Token；过期的Token会以`token_expired`失败。**目前还不支持在你自己的页面上登录**：现在用户在OneSay控制台中登录，所以需要这种Token的代码还不能单独在你自己的页面上运行。请随账号向OneSay咨询。`close()`会先在本地断开，再请求服务器撤销连接，所以`revoking`状态并不表示撤销已经生效。需要用户同意的操作会返回要求用户同意的响应：完成确认后再重试。
 
 如需了解一次AI Agent通话从启动到停止的全过程，请阅读[快速入门](docs/QUICKSTART.zh-CN.md)。
 

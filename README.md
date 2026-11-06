@@ -27,11 +27,13 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 
 ## Installation
 
-**This repository is private.** OneSay gives you access, and `npm install` fetches it with your Git credentials, which must have that access.
+**This repository is private.** OneSay gives you access, and `npm install` fetches it over HTTPS with your Git credentials, which must have that access (for example a GitHub personal access token in your Git credential helper).
 
 ```bash
-npm install github:OneSay-AI/onesay-js-sdk#v0.1.2
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.5
 ```
+
+npm's shorter `github:OneSay-AI/onesay-js-sdk` form fetches over SSH, so it needs an SSH key on your GitHub account.
 
 The package is not on npm.
 
@@ -63,7 +65,7 @@ await session.close();
 
 Until you call `setCustomEndpoints`, `environment: "custom"` is refused with an error that names it.
 
-`fetchTokenFromYourServer` is yours: browsers must never hold a platform secret. `close()` disconnects locally before it asks the server to revoke the connection, so a `revoking` state does not yet mean the revocation has taken effect. An action that needs user consent answers with a Consent-required response: complete the confirmation, then retry.
+`fetchTokenFromYourServer` is yours: browsers must never hold a platform secret. In a browser, `tokenProvider` returns the signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service (Authorization Code with PKCE, through the sign-in client of your environment). It is never an API key: `OneSayClient` refuses an `apiKey` option (`authentication_required`), and a `tokenProvider` that returns an API key fails with `token_invalid`. The SDK asks `tokenProvider` again for each Control API request, so return a current token; an expired one fails with `token_expired`. **Signing in from your own page is not offered yet:** today a person signs in through OneSay's Console, so code that needs such a token cannot yet run from your own page alone. Ask OneSay about it with your account. `close()` disconnects locally before it asks the server to revoke the connection, so a `revoking` state does not yet mean the revocation has taken effect. An action that needs user consent answers with a Consent-required response: complete the confirmation, then retry.
 
 For a call with an AI Agent from start to stop, read the [quickstart](docs/QUICKSTART.md).
 
