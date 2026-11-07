@@ -1,6 +1,6 @@
-// Generated from canonical specs 72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf. DO NOT EDIT.
-export const RTC_SPEC_SHA256 = "72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf";
-export const RTC_CONNECTION_LIMITS = {"max_material_ttl_seconds":60,"max_wire_bytes":32768,"json_max_depth":16,"json_max_tokens":256} as const;
+// Generated from canonical specs 5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b. DO NOT EDIT.
+export const RTC_SPEC_SHA256 = "5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b";
+export const RTC_CONNECTION_LIMITS = {"max_material_ttl_seconds":21600,"max_wire_bytes":32768,"json_max_depth":16,"json_max_tokens":256} as const;
 export const RTC_DATA_TRACK_LIMITS = {"min_frame_bytes":1,"max_frame_bytes":8192,"max_native_wire_bytes":9216,"max_frames_per_second":60,"frame_burst":8,"max_bytes_per_second":524288,"byte_burst":65536} as const;
 export type RTCConnectionID = string;
 export type RTCConnectionGeneration = number;

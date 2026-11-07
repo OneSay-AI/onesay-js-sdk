@@ -1,5 +1,5 @@
-// Generated from OneSay canonical specs. Source SHA-256: 72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf. DO NOT EDIT.
-export const SPEC_SHA256 = "72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf" as const;
+// Generated from OneSay canonical specs. Source SHA-256: 5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b. DO NOT EDIT.
+export const SPEC_SHA256 = "5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b" as const;
 export const GRANTS = [
   "organization.read",
   "capability.read",

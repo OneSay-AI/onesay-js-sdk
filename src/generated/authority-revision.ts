@@ -1,5 +1,5 @@
-// Generated from canonical specs 72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf. DO NOT EDIT.
-export const AUTHORITY_REVISION_SPEC_SHA256 = "72b893daba963adf5bc0dcb81ab01349f55f8b7822e2737e935c7660836fa8bf";
+// Generated from canonical specs 5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b. DO NOT EDIT.
+export const AUTHORITY_REVISION_SPEC_SHA256 = "5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b";
 export const AUTHORITY_REVISION_MAX = "9223372036854775807";
 declare const revisionBrand: unique symbol;
 export type AuthorityRevision = string & { readonly [revisionBrand]: true };

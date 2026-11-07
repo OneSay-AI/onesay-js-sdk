@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.7 (preview)
+
+0.1.6 was not released for JavaScript; the version number follows the ESP32 SDK's.
+
+### Changed
+
+- **Update to this version: a device connection accepts LiveKit's default six-hour join token.** It follows the current contract revision of OneSay's service. `client.rtc` accepts RTC connection material up to the contract's limit (`RTC_CONNECTION_LIMITS.max_material_ttl_seconds`, now 21600 seconds) plus 5 seconds of clock skew, and never past the connection's own `expires_at`. 0.1.5 refuses material that lives longer than 60 seconds, so a client that connects as a device refuses the six-hour join token the service issues to devices. 0.1.7 and the service change together: the service before its update refuses 0.1.7's requests, and the updated service refuses 0.1.5's, both with 409 `capability_registry_mismatch`, which retrying does not fix. Update when OneSay updates the service, which comes right after this release. A user's join token still lives at most 60 seconds.
+- Nothing else in the code changed: the generated contract files carry the new revision.
+
+### Known issues
+
+- As in 0.1.5.
+
 ## 0.1.5 (preview)
 
 This is the first JavaScript release after 0.1.2: 0.1.3 and 0.1.4 were not released for JavaScript, and the version number follows the ESP32 SDK's. It carries the change prepared as 0.1.3 and one fix.
