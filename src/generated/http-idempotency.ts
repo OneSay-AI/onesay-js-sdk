@@ -1,4 +1,4 @@
-// Generated from canonical HTTP specs 5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b. DO NOT EDIT.
+// Generated from canonical HTTP specs 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
 export const HTTP_IDEMPOTENCY_HEADER = "Idempotency-Key";
 export const HTTP_IDEMPOTENCY_KEY_SCHEMA = {"type":"string","minLength":8,"maxLength":255,"pattern":"^[A-Za-z0-9._:-]+(?![\\s\\S])"} as const;
 const keyPattern = new RegExp(HTTP_IDEMPOTENCY_KEY_SCHEMA.pattern);

@@ -2,6 +2,21 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.8（预览版）
+
+版本号与ESP32 SDK保持一致。
+
+### 变更
+
+- **请更新到这个版本**。它跟随OneSay服务当前的接口约定版本。0.1.8要和服务一起切换：更新之前的服务会拒绝0.1.8的请求，更新之后的服务会拒绝0.1.7的请求，两种情况都返回409 `capability_registry_mismatch`，重试也无法解决。请在OneSay更新服务时更新，服务更新紧接在本版本发布之后。
+- **接口约定新增长期委托和设备发起的Agent通话**。生成的操作表（`spec-meta.ts`、`sdk-contract.ts`）列出了`createStandingDelegation`、`revokeStandingDelegation`、`startDeviceAgentCall`和`getDeviceAgentCall`，`delegation.ts`包含长期委托的类型和解析函数（`CreateStandingDelegationRequest`、`StandingDelegationResource`、`StandingDelegationResponse`）。SDK没有为它们提供客户端方法：设备用ESP32 SDK自己发起通话，设备的所有者用`createStandingDelegation`允许一次；此后每次通话都按用量从所有者的账号扣费，直到所有者撤销。
+- **信号流的`profile`也可以是`audio.rtc.v1`或`data.rtc.v1`**，即服务对RTC已经返回的值。`client.rtc`此前已经使用这两个值。
+- 代码没有其他变化：生成的接口约定文件换成了新的版本，`livekit-client`与0.1.7相同。
+
+### 已知问题
+
+- 与0.1.7相同。
+
 ## 0.1.7（预览版）
 
 JavaScript没有发布0.1.6，版本号与ESP32 SDK保持一致。

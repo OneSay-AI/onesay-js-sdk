@@ -1,4 +1,4 @@
-// Generated from canonical Delegation specs 5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b. DO NOT EDIT.
+// Generated from canonical Delegation specs 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
 // Selection metadata only; no current authentication, permission, Consent or revocation authority.
 export const DELEGATION_EXECUTION_SELECTION = {
   "rest": {

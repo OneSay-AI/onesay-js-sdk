@@ -2,6 +2,21 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.8 (preview)
+
+The version number follows the ESP32 SDK's.
+
+### Changed
+
+- **Update to this version.** It follows the current contract revision of OneSay's service. 0.1.8 and the service change together: the service before its update refuses 0.1.8's requests, and the updated service refuses 0.1.7's, both with 409 `capability_registry_mismatch`, which retrying does not fix. Update when OneSay updates the service, which comes right after this release.
+- **The contract adds the standing Delegation and the device-initiated Agent call.** The generated operation table (`spec-meta.ts`, `sdk-contract.ts`) lists `createStandingDelegation`, `revokeStandingDelegation`, `startDeviceAgentCall` and `getDeviceAgentCall`, and `delegation.ts` has the standing Delegation's types and parsers (`CreateStandingDelegationRequest`, `StandingDelegationResource`, `StandingDelegationResponse`). The SDK has no client method for them: a Device starts its own call with the ESP32 SDK, and the person who owns the Device allows it, once, with `createStandingDelegation`; from then on each call is charged to their account by usage, until they revoke it.
+- **A SignalStream's `profile` can also be `audio.rtc.v1` or `data.rtc.v1`**, the values the service already returns for RTC. `client.rtc` already uses both.
+- Nothing else in the code changed: the generated contract files carry the new revision, and `livekit-client` is the version 0.1.7 shipped.
+
+### Known issues
+
+- As in 0.1.7.
+
 ## 0.1.7 (preview)
 
 0.1.6 was not released for JavaScript; the version number follows the ESP32 SDK's.

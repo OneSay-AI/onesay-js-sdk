@@ -30,7 +30,7 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 **This repository is private.** OneSay gives you access, and `npm install` fetches it over HTTPS with your Git credentials, which must have that access (for example a GitHub personal access token in your Git credential helper).
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.7
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.8
 ```
 
 npm's shorter `github:OneSay-AI/onesay-js-sdk` form fetches over SSH, so it needs an SSH key on your GitHub account.

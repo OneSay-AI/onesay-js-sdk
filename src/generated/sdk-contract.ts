@@ -1,4 +1,4 @@
-// Generated from OneSay canonical specs. Source SHA-256: 5d678b03c11ddf98e2d3d8def0f2083c6509ee3664afa2116dc9e23705f3e53b. DO NOT EDIT.
+// Generated from OneSay canonical specs. Source SHA-256: 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
 export const REALTIME_CONTROL_ENVELOPE = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.invalid/realtime/control-v1.schema.json",
@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
   "ping"
 ] as const;
 export const SDK_PACKAGE_NAME = "@onesay/sdk" as const;
-export const SDK_PACKAGE_VERSION = "0.1.7" as const;
+export const SDK_PACKAGE_VERSION = "0.1.8" as const;
 export const SDK_PACKAGE_LICENSE = "Apache-2.0" as const;
 export const SDK_ENVIRONMENTS = {
   "production": {
@@ -226,6 +226,36 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "method": "POST",
     "pagination": "none",
     "path": "/device-provisioning/exchange",
+  },
+  "listStandingDelegations": {
+    "auth_required": true,
+    "grants": [
+      "delegation.read"
+    ],
+    "idempotency": "not-applicable",
+    "method": "GET",
+    "pagination": "none",
+    "path": "/devices/{device_id}/standing-delegations",
+  },
+  "createStandingDelegation": {
+    "auth_required": true,
+    "grants": [
+      "delegation.create"
+    ],
+    "idempotency": "required",
+    "method": "POST",
+    "pagination": "none",
+    "path": "/devices/{device_id}/standing-delegations",
+  },
+  "revokeStandingDelegation": {
+    "auth_required": true,
+    "grants": [
+      "delegation.revoke"
+    ],
+    "idempotency": "required",
+    "method": "POST",
+    "pagination": "none",
+    "path": "/devices/{device_id}/standing-delegations/{delegation_id}/revoke",
   },
   "createRoom": {
     "auth_required": true,

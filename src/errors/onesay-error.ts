@@ -6,6 +6,7 @@ export interface OneSayErrorOptions {
   status?: number | undefined;
   requestId?: string | undefined;
   resourceId?: string | undefined;
+  details?: Readonly<Record<string, unknown>> | undefined;
   retryable: boolean;
   type?: string | undefined;
   cause?: unknown | undefined;
@@ -17,6 +18,8 @@ export class OneSayError extends Error {
   readonly status: number | undefined;
   readonly requestId: string | undefined;
   readonly resourceId: string | undefined;
+  /** The envelope's details object, a frozen copy (for example the revision a requirements 409 capability_registry_mismatch names). */
+  readonly details: Readonly<Record<string, unknown>> | undefined;
   readonly retryable: boolean;
   override readonly cause: unknown | undefined;
 
@@ -28,6 +31,7 @@ export class OneSayError extends Error {
     this.status = options.status;
     this.requestId = options.requestId;
     this.resourceId = options.resourceId;
+    this.details = options.details;
     this.retryable = options.retryable;
     this.cause = options.cause;
   }
@@ -42,7 +46,16 @@ export function oneSayErrorFromEnvelope(envelope: ErrorEnvelope, status?: number
     status,
     requestId: detail.request_id,
     resourceId: typeof detail.details?.resource_id === "string" ? detail.details.resource_id : undefined,
+    details: copyDetails(detail.details),
     retryable: detail.retryable,
     type: detail.type,
   });
+}
+
+// Only a plain object is kept, copied one level and frozen, so a caller cannot change the error.
+function copyDetails(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  return Object.freeze({ ...(value as Record<string, unknown>) });
 }
