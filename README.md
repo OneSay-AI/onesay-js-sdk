@@ -22,6 +22,7 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 ## Requirements
 
 - **Node.js 24** is the version we test with. Other versions are untested.
+- **ES modules or CommonJS.** The package is built as an ES module and loads from both: `import` it from an ES module, or `require("@onesay/sdk")` from CommonJS (Node.js 24 loads the ES module build through `require`). The quick start below uses top-level `await`, which needs an ES module (`"type": "module"` in your `package.json`, or a `.mjs` or `.mts` file); in a CommonJS file, put those lines inside an `async` function. TypeScript resolves the package's types with `moduleResolution` `nodenext`, `bundler` or `node10`. `require` of an ES module needs Node.js 20.19 or later, or 22.12 or later (we test with Node.js 24 only); in a CommonJS project, TypeScript's `--module nodenext` needs TypeScript 5.8 or later.
 - **Browsers:** this package's own tests run in Node.js, and it has not been run in a browser as published.
 - **A OneSay account and project, and the Control API and Realtime URLs OneSay gives you.** Pass them to `setCustomEndpoints`, and use `environment: "custom"`. Production is not offered yet.
 
@@ -30,10 +31,12 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 **This repository is private.** OneSay gives you access, and `npm install` fetches it over HTTPS with your Git credentials, which must have that access (for example a GitHub personal access token in your Git credential helper).
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.8
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.9
 ```
 
 npm's shorter `github:OneSay-AI/onesay-js-sdk` form fetches over SSH, so it needs an SSH key on your GitHub account.
+
+The release carries its built files (`dist/`), so installing runs no build and no install script.
 
 The package is not on npm.
 
@@ -64,6 +67,8 @@ await session.close();
 ```
 
 Until you call `setCustomEndpoints`, `environment: "custom"` is refused with an error that names it.
+
+Pass both URLs with their `/v1` path, as OneSay gives them: `https://<Control API host>/v1` and `wss://<Realtime host>/v1`, with no trailing slash. The SDK appends each request's path (for example `/rooms`) to the Control API URL, so a URL without `/v1` reaches no route.
 
 `fetchTokenFromYourServer` is yours: browsers must never hold a platform secret. In a browser, `tokenProvider` returns the signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service (Authorization Code with PKCE, through the sign-in client of your environment). It is never an API key: `OneSayClient` refuses an `apiKey` option (`authentication_required`), and a `tokenProvider` that returns an API key fails with `token_invalid`. The SDK asks `tokenProvider` again for each Control API request, so return a current token; an expired one fails with `token_expired`. **Signing in from your own page is not offered yet:** today a person signs in through OneSay's Console, so code that needs such a token cannot yet run from your own page alone. Ask OneSay about it with your account. `close()` disconnects locally before it asks the server to revoke the connection, so a `revoking` state does not yet mean the revocation has taken effect. An action that needs user consent answers with a Consent-required response: complete the confirmation, then retry.
 

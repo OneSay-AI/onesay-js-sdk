@@ -1,0 +1,99 @@
+import type { RTCSubscribedAgentStateValue } from "./subscribed-agent-state.ts";
+import type { RTCConnectionQuality } from "./quality.ts";
+export type RuntimeEvent = "Reconnecting" | "Reconnected" | "Disconnected" | "SignalReconnecting" | "TrackPublished" | "TrackUnpublished" | "TrackSubscribed" | "TrackUnsubscribed" | "ParticipantDisconnected" | "DataTrackPublished" | "DataTrackUnpublished";
+export interface MicrophoneHandle {
+    stop(): void;
+    publish(bindingName: string): Promise<void>;
+    unpublish(): Promise<void>;
+    mute(): Promise<void>;
+    unmute(): Promise<void>;
+}
+export interface PlaybackHandle {
+    attach(): HTMLMediaElement;
+    detach(element: HTMLMediaElement): void;
+}
+export interface AudioPublicationHandle {
+    readonly bindingName: string;
+    readonly agentState: RTCSubscribedAgentStateValue;
+    readonly playback: PlaybackHandle | undefined;
+    subscribe(enabled: boolean): void;
+}
+export type RuntimeDataFrame = {
+    payload: Uint8Array<ArrayBuffer>;
+    userTimestamp?: bigint;
+};
+export interface LocalDataTrackHandle {
+    push(frame: RuntimeDataFrame): Promise<void>;
+    flush(): Promise<void>;
+    unpublish(): Promise<void>;
+}
+export interface DataPublicationHandle {
+    readonly bindingName: string;
+    subscribe(signal: AbortSignal, bufferSize: number): AsyncIterator<RuntimeDataFrame>;
+}
+/** Private identity by object equality, never an upstream object or authority. */
+export interface PacketParticipantHandle {
+    readonly packetParticipant: true;
+}
+export interface RuntimePacket {
+    readonly payload: Uint8Array;
+    readonly sender: PacketParticipantHandle;
+    readonly topic: string | undefined;
+    readonly reliable: boolean;
+}
+export type RuntimeStreamOptions = {
+    topic: string;
+    identities: string[];
+    totalBytes?: number;
+    mimeType?: string;
+    name?: string;
+};
+export type RuntimeStreamWriter<T> = {
+    write(content: T): Promise<void>;
+    close(): Promise<void>;
+};
+export type RuntimeStreamReader<T> = {
+    readonly sender: PacketParticipantHandle;
+    readonly info: {
+        id: string;
+        topic: string;
+        mimeType: string;
+        totalBytes?: number;
+        name?: string;
+    };
+    iterate(signal: AbortSignal): AsyncIterator<T>;
+};
+export type RuntimeRPCRequest = {
+    readonly sender: PacketParticipantHandle;
+    readonly payload: string;
+    readonly timeoutMs: number;
+};
+export interface RTCRuntime {
+    readonly connectionQuality: RTCConnectionQuality;
+    onConnectionQualityChanged(listener: () => void): () => void;
+    connect(url: string, token: string): Promise<void>;
+    disconnect(): Promise<void>;
+    /** Selected-mode only: the Room was constructed with issued-key encryption. */
+    enableMediaEncryption(): Promise<void>;
+    on(event: RuntimeEvent, listener: () => void): void;
+    off(event: RuntimeEvent, listener: () => void): void;
+    captureMicrophone(deviceId?: string): Promise<MicrophoneHandle>;
+    audioPublications(publisherIdentity: string): readonly AudioPublicationHandle[];
+    onAgentStateChanged(listener: () => void): () => void;
+    publishDataTrack(bindingName: string): Promise<LocalDataTrackHandle>;
+    dataPublications(publisherIdentity: string): readonly DataPublicationHandle[];
+    startAudio(): Promise<void>;
+    readonly canPlaybackAudio: boolean;
+    packetIdentity(): string;
+    packetParticipant(identity: string): PacketParticipantHandle | undefined;
+    sendPacket(payload: Uint8Array<ArrayBuffer>, topic: string, identities: string[], reliable: boolean): Promise<void>;
+    onPacket(listener: (packet: RuntimePacket) => void): () => void;
+    sendText(text: string, options: RuntimeStreamOptions): Promise<void>;
+    sendBytes(bytes: Uint8Array<ArrayBuffer>, options: RuntimeStreamOptions): Promise<void>;
+    streamText(options: RuntimeStreamOptions): Promise<RuntimeStreamWriter<string>>;
+    streamBytes(options: RuntimeStreamOptions): Promise<RuntimeStreamWriter<Uint8Array>>;
+    onTextStream(topic: string, listener: (reader: RuntimeStreamReader<string>) => void): () => void;
+    onByteStream(topic: string, listener: (reader: RuntimeStreamReader<Uint8Array>) => void): () => void;
+    callRPC(method: string, identity: string, payload: string, timeoutMs: number): Promise<string>;
+    registerRPC(method: string, handler: (request: RuntimeRPCRequest) => Promise<string>): () => void;
+}

@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
   "ping"
 ] as const;
 export const SDK_PACKAGE_NAME = "@onesay/sdk" as const;
-export const SDK_PACKAGE_VERSION = "0.1.8" as const;
+export const SDK_PACKAGE_VERSION = "0.1.9" as const;
 export const SDK_PACKAGE_LICENSE = "Apache-2.0" as const;
 export const SDK_ENVIRONMENTS = {
   "production": {

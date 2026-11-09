@@ -17,23 +17,26 @@
 | RTC会话 | 加入房间，发布麦克风，接收音频，刷新和关闭会话 |
 | RTC RPC和数据轨道 | 在房间里进行明确的RPC调用和使用数据轨道的代码。OneSay服务端目前报告数据包和数据轨道尚未提供，RPC在这种情况下的表现我们还没有验证 |
 | AI Agent | 在房间里创建、读取和停止Agent |
-| Control API | 环境选择、Token提供器认证和有上限的请求 |
+| 中枢API | 环境选择、Token提供器认证和有上限的请求 |
 
 ## 环境要求
 
 - **Node.js 24**是我们测试使用的版本，其他版本未经测试。
+- **ES模块或CommonJS。** 这个包以ES模块构建，两种方式都能加载：在ES模块中用`import`导入，或在CommonJS中用`require("@onesay/sdk")`（Node.js 24会通过`require`加载ES模块构建）。下面的快速入门用到顶层`await`，这需要ES模块（在`package.json`中设置`"type": "module"`，或使用`.mjs`或`.mts`文件）；在CommonJS文件中，请把这些代码放进一个`async`函数。TypeScript在`moduleResolution`为`nodenext`、`bundler`或`node10`时都能解析这个包的类型。通过`require`加载ES模块需要Node.js 20.19或22.12及以上版本（我们只在Node.js 24上测试过）；在CommonJS项目中使用TypeScript的`--module nodenext`需要TypeScript 5.8及以上版本。
 - **浏览器：** 这个包自带的测试在Node.js中运行，发布版本还没有在浏览器中运行过。
-- **OneSay账号和项目，以及OneSay提供给你的Control API和Realtime地址。** 请把它们传给`setCustomEndpoints`，并使用`environment: "custom"`。生产环境目前尚未开放。
+- **OneSay账号和项目，以及OneSay提供给你的中枢API和Realtime地址。** 请把它们传给`setCustomEndpoints`，并使用`environment: "custom"`。生产环境目前尚未开放。
 
 ## 安装
 
 **这个仓库是私有的**。访问权限由OneSay提供，`npm install`会通过HTTPS用你的Git凭据获取它，这些凭据必须具备该权限（例如在Git凭据助手中保存的GitHub个人访问Token）。
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.8
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.9
 ```
 
 npm更短的`github:OneSay-AI/onesay-js-sdk`写法通过SSH获取，需要在你的GitHub账号上配置SSH密钥。
+
+发布版本自带构建好的文件（`dist/`），安装时不会构建，也不会运行安装脚本。
 
 这个包没有发布到npm。
 
@@ -65,7 +68,9 @@ await session.close();
 
 在调用`setCustomEndpoints`之前，`environment: "custom"`会被拒绝，错误信息会说明这一点。
 
-`fetchTokenFromYourServer`由你实现：浏览器绝不能持有平台密钥。在浏览器中，`tokenProvider`返回已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取（授权码加PKCE，通过你所在环境的登录客户端）。它绝不能是API密钥：`OneSayClient`会拒绝`apiKey`选项（`authentication_required`），`tokenProvider`返回API密钥时会以`token_invalid`失败。SDK每次发起Control API请求都会重新调用`tokenProvider`，所以请返回当前有效的Token；过期的Token会以`token_expired`失败。**目前还不支持在你自己的页面上登录**：现在用户在OneSay控制台中登录，所以需要这种Token的代码还不能单独在你自己的页面上运行。请随账号向OneSay咨询。`close()`会先在本地断开，再请求服务器撤销连接，所以`revoking`状态并不表示撤销已经生效。需要用户同意的操作会返回要求用户同意的响应：完成确认后再重试。
+两个地址都按OneSay提供的形式传入，带上`/v1`路径：`https://<中枢API主机>/v1`和`wss://<Realtime主机>/v1`，末尾不要加斜杠。SDK会把每个请求的路径（例如`/rooms`）直接接在中枢API地址后面，所以没有`/v1`的地址找不到任何接口。
+
+`fetchTokenFromYourServer`由你实现：浏览器绝不能持有平台密钥。在浏览器中，`tokenProvider`返回已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取（授权码加PKCE，通过你所在环境的登录客户端）。它绝不能是API密钥：`OneSayClient`会拒绝`apiKey`选项（`authentication_required`），`tokenProvider`返回API密钥时会以`token_invalid`失败。SDK每次发起中枢API请求都会重新调用`tokenProvider`，所以请返回当前有效的Token；过期的Token会以`token_expired`失败。**目前还不支持在你自己的页面上登录**：现在用户在OneSay控制台中登录，所以需要这种Token的代码还不能单独在你自己的页面上运行。请随账号向OneSay咨询。`close()`会先在本地断开，再请求服务器撤销连接，所以`revoking`状态并不表示撤销已经生效。需要用户同意的操作会返回要求用户同意的响应：完成确认后再重试。
 
 如需了解一次AI Agent通话从启动到停止的全过程，请阅读[快速入门](docs/QUICKSTART.zh-CN.md)。
 
@@ -85,7 +90,7 @@ await session.close();
 - [SDK参考（英文）](docs/REFERENCE.md)
 - [更新日志](CHANGELOG.zh-CN.md)
 
-`SDK_PUBLIC_API_OPERATIONS`描述Control API的请求结构，不代表这个包封装的范围：有类型的客户端见“功能”一节，其他操作在这里没有类型化的客户端。
+`SDK_PUBLIC_API_OPERATIONS`描述中枢API的请求结构，不代表这个包封装的范围：有类型的客户端见“功能”一节，其他操作在这里没有类型化的客户端。
 
 ## 安全
 

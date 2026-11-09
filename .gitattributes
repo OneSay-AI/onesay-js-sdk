@@ -1,0 +1,2 @@
+dist/** text eol=lf linguist-generated=true -diff
+dist/rtc/livekit-e2ee-worker.* -text -eol

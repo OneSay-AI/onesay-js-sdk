@@ -1,0 +1,16 @@
+import { createBrowserAuth } from "./auth/token-provider.js";
+import { BrowserControlClient } from "./control/client.js";
+import { createRTCClient } from "./rtc/client.js";
+import { TaskClient } from "./task/client.js";
+/** The existing Control client and RTC facade share OneSay authentication. */
+export class OneSayClient {
+    control;
+    rtc;
+    tasks;
+    constructor(options) {
+        const auth = createBrowserAuth(options);
+        this.rtc = createRTCClient(options);
+        this.control = new BrowserControlClient(auth, { fetch: options.fetch });
+        this.tasks = new TaskClient(this.control, options.environment);
+    }
+}

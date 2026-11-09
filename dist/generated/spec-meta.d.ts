@@ -1,0 +1,30 @@
+export declare const SPEC_SHA256: "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+export declare const GRANTS: readonly ["organization.read", "capability.read", "project.read", "application.read", "credential.create", "credential.read", "credential.revoke", "device.create", "device.read", "device.update", "device.capabilities.publish", "device.revoke", "room.read", "room.create", "room.join", "room.close", "participant.read", "source.create", "source.read", "source.use", "signal.audio.publish", "signal.audio.end", "task.dictation.create", "task.rtc.transcription.create", "task.read", "task.cancel", "context_snapshot.create", "context_snapshot.read", "artifact.read", "artifact.use", "artifact.subscribe", "logs.read", "usage.read", "delegation.create", "delegation.read", "delegation.revoke", "application.requirements.read", "application.compatibility.read", "app.session.create", "app.session.read", "app.session.close", "app.session.revoke", "app.session.capabilities.read", "rtc.subscription.configure", "rtc.packet.configure", "rtc.packet.send", "rtc.packet.receive", "signal.audio.subscribe", "agent.execution.create", "agent.execution.read", "agent.execution.stop", "rtc.stream.configure", "rtc.stream.send", "rtc.stream.receive", "rtc.rpc.configure", "rtc.rpc.call", "rtc.rpc.handle", "signal.data.publish", "signal.data.end", "signal.data.subscribe"];
+export declare const ERROR_CODES: readonly ["authentication_required", "token_invalid", "token_expired", "token_audience_invalid", "credential_revoked", "credential_expired", "ticket_invalid", "ticket_expired", "ticket_consumed", "grant_missing", "resource_owner_mismatch", "project_environment_mismatch", "principal_suspended", "device_revoked", "resource_not_found", "resource_state_invalid", "room_closed", "participant_limit_reached", "source_not_found", "signal_not_found", "artifact_not_found", "artifact_unavailable", "task_input_invalid", "task_profile_input_unsupported", "task_not_found", "idempotency_conflict", "protocol_version_unsupported", "message_invalid", "message_id_conflict", "frame_invalid", "frame_too_large", "audio_format_unsupported", "sequence_gap", "protocol_sequence_conflict", "resume_state_expired", "heartbeat_timeout", "task_cancelled", "task_timeout", "no_speech", "provider_unavailable", "provider_timeout", "provider_authentication_failed", "provider_rate_limited", "provider_invalid_response", "quota_exceeded", "rate_limited", "budget_exceeded", "reservation_failed", "usage_pipeline_unavailable", "delegation_required", "delegation_expired", "delegation_revoked", "delegation_scope_exceeded", "consent_required", "consent_denied", "consent_request_mismatch", "client_buffer_overflow", "client_audio_capture_failed", "client_network_unavailable", "client_no_memory", "resource_busy", "application_requirements_missing", "application_incompatible", "capability_revision_conflict", "capability_registry_mismatch", "capability_evidence_invalid", "capability_authority_unavailable", "authority_revision_exhausted", "app_session_expired", "app_session_revoked", "app_session_closed", "device_capability_report_missing", "device_capability_report_stale", "device_capability_unavailable", "service_unavailable", "capability_not_enabled"];
+export declare const BINARY_AUDIO_HEADER_BYTES: 32;
+export declare const BINARY_AUDIO_FIELD_OFFSETS: {
+    readonly magic: 0;
+    readonly version: 4;
+    readonly frame_type: 5;
+    readonly flags: 6;
+    readonly stream_handle: 8;
+    readonly sequence: 12;
+    readonly sample_start: 16;
+    readonly sample_count: 24;
+    readonly payload_length: 28;
+};
+export declare const BINARY_AUDIO_MAX_PAYLOAD_BYTES: 16000;
+export declare const BINARY_AUDIO_MAX_SAMPLES: 8000;
+export type Grant = (typeof GRANTS)[number];
+export type ErrorCode = (typeof ERROR_CODES)[number];
+export interface ErrorEnvelope {
+    error: {
+        code: ErrorCode;
+        message: string;
+        type: string;
+        request_id: `req_${string}`;
+        retryable: boolean;
+        details?: Record<string, unknown>;
+    };
+}
+export declare const DEVICE_PERMISSIONS_MAX_ITEMS: 32;

@@ -1,6 +1,6 @@
 # Third-party notices
 
-This SDK's own source is licensed under Apache-2.0; see `LICENSE`. Its source includes no third-party source. The built package's `dist/rtc/livekit-e2ee-worker.mjs` is LiveKit's own worker, copied unchanged, with its licence beside it. Installing it brings in the packages below, under their own licences. A build that bundles them must keep their notices.
+This SDK's own source is licensed under Apache-2.0; see `LICENSE`. Its source includes no third-party source. The repository's `dist/rtc/livekit-e2ee-worker.mjs` is LiveKit's own worker, copied unchanged, with its licence beside it. Installing it brings in the packages below, under their own licences. A build that bundles them must keep their notices.
 
 | Package | Version | License | Source |
 | --- | --- | --- | --- |

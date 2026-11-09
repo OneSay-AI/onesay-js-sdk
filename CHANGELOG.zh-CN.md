@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.9（预览版）
+
+### 变更
+
+- **现在可以用`require("@onesay/sdk")`加载**。这个包既能从ES模块加载，也能从CommonJS加载，两种方式得到的是同一个模块实例（`main`、`types`，以及带`import`和`require`的`exports`，与`livekit-client`的写法相同）。用`require()`加载需要Node.js 20.19或22.12及以上版本；README说明了哪些TypeScript设置能解析它的类型。
+- **发布版本自带构建好的文件，安装时不再构建**。标签里包含`dist/`。从标签执行`npm install`时不会运行安装脚本，不会下载编译器（`typescript`、`@types/node`），也不会出现npm关于安装脚本的提示。构建脚本是`npm run build:dist`；`npm test`仍会先构建。
+- **接口约定没有变化**。0.1.9与0.1.8使用同一个接口约定版本，所以0.1.8在当前服务上仍可正常使用；如需上面两项变化，请更新。
+- 快速入门说明了自定义URL以`/v1`结尾；浏览器示例增加了深色模式的配色。`livekit-client`与0.1.8相同。
+
+### 已知问题
+
+- 与0.1.8相同。
+
 ## 0.1.8（预览版）
 
 版本号与ESP32 SDK保持一致。
@@ -84,7 +97,7 @@ JavaScript没有发布0.1.6，版本号与ESP32 SDK保持一致。
 - **RTC会话：** 加入房间，发布麦克风，接收音频，刷新和关闭会话。
 - 在房间里使用**RTC RPC和数据轨道**：代码已包含，OneSay服务端目前报告数据包和数据轨道尚未提供。
 - **AI Agent：** 在房间里创建、读取和停止Agent。
-- **Control API：** 环境选择、Token提供器认证和有上限的请求。
+- **中枢API：** 环境选择、Token提供器认证和有上限的请求。
 
 ### 已知限制
 

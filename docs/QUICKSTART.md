@@ -25,6 +25,8 @@ const client = new OneSayClient({
 });
 ```
 
+Both URLs end in `/v1`, as OneSay gives them (see the [README](../README.md#quick-start)). The steps use top-level `await`, so they run in an ES module; the package also loads from CommonJS (`require("@onesay/sdk")`), where the same lines go inside an `async` function.
+
 ## 2. Join the room and publish the microphone
 
 ```ts

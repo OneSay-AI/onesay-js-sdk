@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.9 (preview)
+
+### Changed
+
+- **`require("@onesay/sdk")` works.** The package loads from CommonJS as well as from ES modules, with one module instance for both (`main`, `types` and `exports` with `import` and `require`, the shape `livekit-client` uses). `require()` of the package needs Node.js 20.19 or later, or 22.12 or later; the README says which TypeScript settings resolve its types.
+- **The release carries its built files, so installing builds nothing.** The tag holds `dist/`. `npm install` from the tag runs no install script, downloads no compiler (`typescript`, `@types/node`) and shows no npm notice about install scripts. The build script is `npm run build:dist`; `npm test` still builds first.
+- **No contract change.** 0.1.9 follows the same contract revision as 0.1.8, so 0.1.8 keeps working with the current service; update for the two changes above.
+- The quick start says the custom URLs end in `/v1`; the browser example gains dark-mode colours. `livekit-client` is the version 0.1.8 shipped.
+
+### Known issues
+
+- As in 0.1.8.
+
 ## 0.1.8 (preview)
 
 The version number follows the ESP32 SDK's.

@@ -51,6 +51,16 @@
 }
 @media (max-width: 767px) {
 }
+.dark [data-theme="developer"] {
+  --ink: #FFFFFF;
+  --text-secondary: #C7CBD0;
+  --control-border: #91959A;
+  --border: #404144;
+  --bg-page: #131415; --bg-panel: #1D1E20; --text-link: #8AB4FF;
+  --primary-50: #12284F;
+  --color-action-text: #FFFFFF; --color-focus: #9EC1FF; --color-selected-text: #B9D2FF;
+  --code-bg-light: #1D1E20; --code-fg-light: #E6E7E9;
+  }
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: light; -webkit-text-size-adjust: 100%; }
 body {
