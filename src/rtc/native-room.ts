@@ -319,6 +319,12 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
   });
 }
 
+// LiveKit's useSession starts its connect work at the click; here the upstream module is fetched
+// and evaluated while the admission request is in flight, so createRTCRuntime finds it loaded. No Room is created and nothing connects.
+export function preloadRTCRuntime(): void {
+  void import("livekit-client").catch(() => {});
+}
+
 export async function createRTCRuntime(encryption?: NativeMediaKeys["options"]): Promise<RTCRuntime> {
   const sdk = await import("livekit-client");
   return adaptNativeRoom(await createNativeRoom(encryption), sdk);

@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
     "ping"
 ];
 export const SDK_PACKAGE_NAME = "@onesay/sdk";
-export const SDK_PACKAGE_VERSION = "0.1.9";
+export const SDK_PACKAGE_VERSION = "0.1.10";
 export const SDK_PACKAGE_LICENSE = "Apache-2.0";
 export const SDK_ENVIRONMENTS = {
     "production": {
@@ -202,6 +202,44 @@ export function setCustomEndpoints(endpoints) {
     SDK_ENVIRONMENTS.custom = { controlApi: endpoints.controlApi, realtime: endpoints.realtime };
 }
 export const SDK_PUBLIC_API_OPERATIONS = {
+    "getCurrentUser": {
+        "auth_required": true,
+        "grants": [],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "bounded-summary",
+        "path": "/me",
+    },
+    "listProjects": {
+        "auth_required": true,
+        "grants": [
+            "project.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/projects",
+    },
+    "listProjectEnvironments": {
+        "auth_required": true,
+        "grants": [
+            "project.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/projects/{project_id}/environments",
+    },
+    "listApplications": {
+        "auth_required": true,
+        "grants": [
+            "application.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/applications",
+    },
     "publishDeviceCapabilities": {
         "auth_required": true,
         "grants": [
@@ -257,6 +295,26 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "POST",
         "pagination": "none",
         "path": "/devices/{device_id}/standing-delegations/{delegation_id}/revoke",
+    },
+    "createSource": {
+        "auth_required": true,
+        "grants": [
+            "source.create"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/sources",
+    },
+    "listSources": {
+        "auth_required": true,
+        "grants": [
+            "source.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/sources",
     },
     "createRoom": {
         "auth_required": true,
@@ -377,6 +435,16 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "POST",
         "pagination": "none",
         "path": "/tasks/{task_id}/cancel",
+    },
+    "getUsageSummary": {
+        "auth_required": true,
+        "grants": [
+            "usage.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "none",
+        "path": "/usage/summary",
     },
     "createAppSession": {
         "auth_required": true,

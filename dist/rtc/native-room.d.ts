@@ -11,4 +11,5 @@ export type NativeMediaKeys = Readonly<{
 }>;
 export declare function prepareNativeMediaKeys(signal?: AbortSignal): Promise<NativeMediaKeys>;
 export declare function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")): RTCRuntime;
+export declare function preloadRTCRuntime(): void;
 export declare function createRTCRuntime(encryption?: NativeMediaKeys["options"]): Promise<RTCRuntime>;

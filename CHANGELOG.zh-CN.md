@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.10（预览版）
+
+### 变更
+
+- **操作表新增了公开API中的七个操作**。`getCurrentUser`、`listProjects`、`listProjectEnvironments`、`listApplications`、`createSource`、`listSources`和`getUsageSummary`由OneSay服务提供，快速入门会调用其中几个；0.1.9的`SDK_PUBLIC_API_OPERATIONS`里没有它们，所以请求这些操作时还没发出就以`message_invalid`结束。现在服务提供的每个操作都在表里。
+- **浏览器连接更快**。`connect`在准入请求进行的同时加载实时运行时（`livekit-client`），准入一返回就能创建Room。Room仍然只在准入之后创建，也不会提前建立任何连接。
+- **接口约定没有变化**。0.1.10与0.1.9、0.1.8使用同一个接口约定版本，所以这两个版本在当前服务上仍可正常使用。`livekit-client`与0.1.9相同。
+- 浏览器示例改用开发者网站当前的配色和字体。
+
+### 已知问题
+
+- 与0.1.9相同。
+
 ## 0.1.9（预览版）
 
 ### 变更

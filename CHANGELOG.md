@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.10 (preview)
+
+### Changed
+
+- **Seven more operations of the public API are in the operation table.** `getCurrentUser`, `listProjects`, `listProjectEnvironments`, `listApplications`, `createSource`, `listSources` and `getUsageSummary` are served by OneSay's service, and the quick starts call some of them; 0.1.9 left them out of `SDK_PUBLIC_API_OPERATIONS`, so a request for one stopped with `message_invalid` before it was sent. Every operation the service serves is now in the table.
+- **The browser connects sooner.** `connect` loads the realtime runtime (`livekit-client`) while the admission request is in flight, so the Room is created as soon as admission answers. The Room is still created only after admission, and nothing connects earlier.
+- **No contract change.** 0.1.10 follows the same contract revision as 0.1.9 and 0.1.8, so both keep working with the current service. `livekit-client` is the version 0.1.9 shipped.
+- The browser example takes the developer site's current colours and fonts.
+
+### Known issues
+
+- As in 0.1.9.
+
 ## 0.1.9 (preview)
 
 ### Changed

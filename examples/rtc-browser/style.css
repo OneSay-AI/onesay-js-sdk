@@ -1,4 +1,32 @@
-:root, [data-theme="developer"] {
+:root {
+  --os-surface: #ffffff;
+  --os-brand: #2420c5;
+  --os-brand-hover: #1d1aa6;
+  --os-on-brand: #ffffff;
+  --os-brand-text: #2420c5;
+  --os-brand-soft: #eeedff;
+  --os-brand-soft-text: #2420c5;
+  --os-focus: #2420c5;
+  --os-font-cjk-sc: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC";
+  --os-font-cjk-jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", "Noto Sans CJK JP";
+  --os-font-sans: "Geist", var(--os-font-cjk-sc), sans-serif;
+  --os-font-mono: "Geist Mono", ui-monospace, Menlo, Consolas, var(--os-font-cjk-sc), monospace;
+  }
+:root:lang(ja) {
+  --os-font-sans: "Geist", var(--os-font-cjk-jp), sans-serif;
+  --os-font-mono: "Geist Mono", ui-monospace, Menlo, Consolas, var(--os-font-cjk-jp), monospace;
+}
+:root.dark, :root[data-theme="dark"] {
+  --os-surface: #1d1e20;
+  --os-brand: #5f59f0;
+  --os-brand-hover: #5650eb;
+  --os-on-brand: #ffffff;
+  --os-brand-text: #a9a4ff;
+  --os-brand-soft: #1f1c5c;
+  --os-brand-soft-text: #bab5ff;
+  --os-focus: #bab5ff;
+  }
+:root, [data-site="developer"] {
   --primary-50: #F2EBFF;
   --primary-600: #893BFF;
   --primary-700: #6132EC;
@@ -22,43 +50,36 @@
   --code-font: Menlo, Monaco, Consolas, "Courier New", monospace;
   --code-line: 20px;
   }
-[data-theme="developer"] {
-  --primary-50: #ECF4FF; --primary-600: #025DFF;
-  --primary-hover: #004ACC; --bg-page: #FFFFFF; --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+[data-site="developer"] {
+  --primary-50: var(--os-brand-soft); --primary-600: var(--os-brand);
+  --primary-hover: var(--os-brand-hover); --bg-page: var(--os-surface); --font-ui: var(--os-font-sans); --code-font: var(--os-font-mono);
   --radius-md: 2px; --radius-button: 0;
-  --text-link: #005CFF;
+  --text-link: var(--os-brand-text);
   }
-:root, [data-theme="developer"] {
+:root, [data-site="developer"] {
   --color-text: var(--ink); --color-muted: var(--text-secondary);
   --color-page: var(--bg-page); --color-surface: var(--bg-panel);
-  --color-action: var(--primary-600); --color-action-hover: var(--primary-hover);
-  --color-action-text: var(--bg-panel); --color-link: var(--text-link);
+  --color-action: var(--primary-600); --color-action-hover: var(--primary-hover); --color-action-text: var(--bg-panel); --color-link: var(--text-link);
   --color-focus: var(--primary-600); --color-border: var(--border);
   --color-selected-bg: var(--primary-50); --color-selected-text: var(--text-link);
   --component-radius: var(--radius-md); --button-radius: var(--radius-button); }
 @media (max-width: 767px) {
-:root, [data-theme="developer"] {
+:root, [data-site="developer"] {
     --page-x: 20px; }
 }
-:root {
-  --font-cjk-sc: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC";
-  --font-cjk-jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP";
-  --font-ui-latin: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-  }
-[data-theme="developer"]:lang(zh-CN) { --font-ui: var(--font-ui-latin), var(--font-cjk-sc), sans-serif; }
-[data-theme="developer"]:lang(ja) { --font-ui: var(--font-ui-latin), var(--font-cjk-jp), sans-serif; }
+[data-site="developer"]:lang(zh-CN), [data-site="developer"]:lang(ja) { --font-ui: var(--os-font-sans); }
 @media (max-width: 1199px) {
 }
 @media (max-width: 767px) {
 }
-.dark [data-theme="developer"] {
+.dark [data-site="developer"] {
   --ink: #FFFFFF;
   --text-secondary: #C7CBD0;
   --control-border: #91959A;
   --border: #404144;
-  --bg-page: #131415; --bg-panel: #1D1E20; --text-link: #8AB4FF;
-  --primary-50: #12284F;
-  --color-action-text: #FFFFFF; --color-focus: #9EC1FF; --color-selected-text: #B9D2FF;
+  --bg-page: #131415; --bg-panel: #1D1E20; --text-link: var(--os-brand-text);
+  --primary-50: var(--os-brand-soft); --primary-600: var(--os-brand); --primary-hover: var(--os-brand-hover);
+  --color-action-text: var(--os-on-brand); --color-focus: var(--os-focus); --color-selected-text: var(--os-brand-soft-text);
   --code-bg-light: #1D1E20; --code-fg-light: #E6E7E9;
   }
 *, *::before, *::after { box-sizing: border-box; }

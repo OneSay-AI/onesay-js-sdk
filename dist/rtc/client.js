@@ -134,6 +134,9 @@ export function createRTCClient(options) {
             let encryption;
             let accepted = false;
             try {
+                // Warm the upstream runtime import beside admission (the Room still waits for it).
+                if (!scope.signal.aborted)
+                    nativeRoom.preloadRTCRuntime();
                 // Selected mode fails before admission when this runtime cannot encrypt.
                 if (encrypted)
                     encryption = await scope.race(nativeRoom.prepareNativeMediaKeys(scope.signal));
