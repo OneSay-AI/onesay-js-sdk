@@ -21,10 +21,34 @@ function project(resource) {
         appSessionId: resource.app_session_id, generation: resource.connection_generation, state: resource.state,
         expiresAt: resource.expires_at, revokedAt: resource.revoked_at });
 }
+/** The canonical answers to a connection read that mean the connection or its authority is gone. */
+const TERMINAL_READ_CODES = new Set(["resource_not_found", "room_closed", "resource_owner_mismatch",
+    "project_environment_mismatch", "principal_suspended", "device_revoked", "app_session_revoked", "app_session_closed"]);
+/** A connection read whose resource is not this connection: its own type, the only sdk.* error that ends the session. */
+const CONNECTION_MISMATCH = "sdk.rtc_connection_mismatch";
+const mismatch = (message, connectionId) => new OneSayError("message_invalid", message, { retryable: false, type: CONNECTION_MISMATCH, resourceId: connectionId });
+/**
+ * A connection read that ends the session, an allow-list: a resource that is not this connection, or a canonical answer whose code says
+ * the connection or its authority is gone. Never the network, a cancellation, a body that is not a canonical answer (a gateway page), a
+ * 5xx, 408 or 429, any 401 (the caller's own credential), a caller's argument error, or a time-derived answer (grant_missing,
+ * app_session_expired): the LiveKit session does not depend on them, and a revoked call still ends through LiveKit.
+ */
+function terminalRead(error) {
+    if (!(error instanceof OneSayError))
+        return false;
+    if (error.code === "message_invalid" && error.type === CONNECTION_MISMATCH)
+        return true;
+    if (error.type.startsWith("sdk."))
+        return false;
+    const status = error.status;
+    if (status === undefined || status >= 500 || status === 408 || status === 429)
+        return false;
+    return TERMINAL_READ_CODES.has(error.code);
+}
 function sameConnection(expected, actual) {
     for (const field of ["connectionId", "roomId", "participantId", "appSessionId", "generation"]) {
         if (expected[field] !== actual[field])
-            throw invalid("RTC response does not match the existing connection.", expected.connectionId);
+            throw mismatch("RTC response does not match the existing connection.", expected.connectionId);
     }
 }
 /** Internal composition entry: package consumers use OneSayClient.rtc. */
@@ -65,7 +89,7 @@ export function createRTCClient(options) {
             const response = await request({ operationId: revoke ? "revokeRTCConnection" : "getRTCConnection",
                 path: { connection_id: connectionId }, ...(revoke ? { body: {}, idempotencyKey: mutationKey(settings.idempotencyKey, settings.delegationId), ...(settings.delegationId === undefined ? {} : { delegationId: settings.delegationId }) } : {}) }, scope);
             if (response.data.connection_id !== connectionId)
-                throw invalid("RTC response targets another connection.", connectionId);
+                throw mismatch("RTC response targets another connection.", connectionId);
             return project(response.data);
         }
         catch (error) {
@@ -193,7 +217,6 @@ export function createRTCClient(options) {
                 native = await scope.race(loading);
                 const room = native;
                 let state = "connected", snapshot = connection;
-                let lifetime;
                 let disconnecting;
                 let detach = () => { }, disposeAudio = () => { }, disposePackets = () => { }, disposeData = () => { };
                 const closed = () => state === "closed";
@@ -202,8 +225,6 @@ export function createRTCClient(options) {
                 let keys;
                 const disconnect = () => {
                     state = "closed";
-                    if (lifetime !== undefined)
-                        clearTimeout(lifetime);
                     keys?.dispose();
                     quality.dispose();
                     disposePackets();
@@ -280,10 +301,9 @@ export function createRTCClient(options) {
                 // session property, error cause or logger receives connection material.
                 material.access_token = "";
                 material = undefined;
-                // Joining consumed the short material. Runtime lifetime follows the
-                // original resource ceiling; the server still enforces current quota
-                // and authority for every client, including clients bypassing this SDK.
-                lifetime = setTimeout(() => { void disconnect().catch(() => { }); }, Math.max(1, resourceExpiry - Date.now()));
+                // Joining consumed the short material. As in LiveKit's own clients, the token's lifetime bounds the join only: the joined
+                // session lasts until LiveKit disconnects it (money exhaustion or revocation through RoomService) or the caller closes it.
+                // No local clock ends it: a call ends only when its money runs out, it is revoked, or someone hangs up.
                 const capabilities = Object.freeze({ audio: data.capabilities.audio, dataPackets: data.capabilities.data_packets,
                     // Only this session's selected mode is reported, never server discovery alone.
                     dataTracks: data.capabilities.data_tracks, e2ee: schedule !== undefined });
@@ -319,12 +339,14 @@ export function createRTCClient(options) {
                             const next = await client.get(snapshot.connectionId, settings);
                             sameConnection(snapshot, next);
                             snapshot = next;
-                            if (["revoking", "revoked", "closed"].includes(next.state) || Date.parse(next.expiresAt) <= Date.now())
+                            if (["revoking", "revoked", "closed"].includes(next.state))
                                 await disconnect();
                             return snapshot;
                         }
                         catch (error) {
-                            void disconnect().catch(() => { });
+                            // A transient read failure (network, cancellation, a retryable answer) leaves the call as it is; only a terminal read ends it.
+                            if (terminalRead(error))
+                                void disconnect().catch(() => { });
                             throw error;
                         }
                     },

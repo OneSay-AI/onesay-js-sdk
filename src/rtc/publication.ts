@@ -69,12 +69,11 @@ export function createAudioSession(context: Context): { api: Pick<RTCAudioSessio
         const key = mutationKey(settings.idempotencyKey, settings.delegationId), scope = operation(settings), connection = context.connection();
         slots.add(settings.sourceId);
         let track: MicrophoneHandle | undefined, snapshot: RTCPublication | undefined;
-        let state: "publishing" | "muted" | "stopped" = "stopped", timer: ReturnType<typeof setTimeout> | undefined;
+        let state: "publishing" | "muted" | "stopped" = "stopped";
         let handle = "", accepted = false, terminal = false;
         const stop = () => {
           if (terminal) return;
           terminal = true; state = "stopped"; scope.cancel();
-          if (timer !== undefined) clearTimeout(timer);
           if (track) {
             track.stop();
             // Local capture stops synchronously; a lost unpublish response is
@@ -114,9 +113,9 @@ export function createAudioSession(context: Context): { api: Pick<RTCAudioSessio
               return published;
             });
             await scope.race(publishing); check(); handle = ""; data.binding_material.bind_handle = "";
-            // First-use material was consumed above. This UX timer follows the original
-            // business hard ceiling; server-native quota/authority gates remain final.
-            state = "publishing"; timer = setTimeout(stop, Math.max(1, Date.parse(snapshot.authorityExpiresAt) - Date.now()));
+            // First-use material was consumed above. The published microphone lasts until LiveKit ends it (it unpublishes
+            // or disconnects on money exhaustion or revocation) or the caller stops it; authority_expires_at bounds admission only.
+            state = "publishing";
             let endKey: string | undefined, ending: Promise<RTCPublication> | undefined;
             let changing: Promise<void> | undefined;
             const changeMute = (muted: boolean, settings: RTCOperationOptions = {}): Promise<void> => {

@@ -98,7 +98,7 @@ export declare const REALTIME_CONTROL_ENVELOPE: {
 export declare const REALTIME_SERVER_EVENT_NAMES: readonly ["connection.welcome", "connection.resumed", "connection.resume_rejected", "connection.closing", "room.joined", "room.left", "participant.joined", "participant.left", "signal.opened", "audio.ack", "signal.ended", "signal.failed", "task.created", "task.started", "artifact.delta", "artifact.finalized", "task.completed", "task.failed", "task.cancelled", "pong", "error"];
 export declare const REALTIME_CLIENT_MESSAGE_NAMES: readonly ["room.join", "room.leave", "signal.open", "signal.end", "task.create", "task.cancel", "ping"];
 export declare const SDK_PACKAGE_NAME: "@onesay/sdk";
-export declare const SDK_PACKAGE_VERSION: "0.1.10";
+export declare const SDK_PACKAGE_VERSION: "0.1.11";
 export declare const SDK_PACKAGE_LICENSE: "Apache-2.0";
 export declare const SDK_ENVIRONMENTS: Record<"production" | "custom", {
     controlApi: string;
@@ -242,6 +242,22 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly method: "POST";
         readonly pagination: "none";
         readonly path: "/rooms/{room_id}/close";
+    };
+    readonly createRoomInvitation: {
+        readonly auth_required: true;
+        readonly grants: readonly ["room.create"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/rooms/{room_id}/invitations";
+    };
+    readonly revokeRoomInvitation: {
+        readonly auth_required: true;
+        readonly grants: readonly ["room.close"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/rooms/{room_id}/invitations/{invitation_id}/revoke";
     };
     readonly listRoomParticipants: {
         readonly auth_required: true;
@@ -411,6 +427,14 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly pagination: "none";
         readonly path: "/delegations/{delegation_id}/revoke";
     };
+    readonly createRoomInvitationConnection: {
+        readonly auth_required: false;
+        readonly grants: readonly [];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/room-invitations/connections";
+    };
     readonly createRTCConnection: {
         readonly auth_required: true;
         readonly grants: readonly ["room.join"];
@@ -442,6 +466,14 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly method: "GET";
         readonly pagination: "none";
         readonly path: "/rtc/connections/{connection_id}/media-keys";
+    };
+    readonly getRTCConnectionPresence: {
+        readonly auth_required: true;
+        readonly grants: readonly ["room.join"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "none";
+        readonly path: "/rtc/connections/{connection_id}/presence";
     };
     readonly createRTCPublication: {
         readonly auth_required: true;

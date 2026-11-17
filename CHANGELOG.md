@@ -2,6 +2,28 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.11 (preview)
+
+### Changed
+
+- **A joined call no longer ends on a local timer.** The SDK keeps the call until you close it or LiveKit disconnects it (for example when the account's money runs out or access is revoked). The connection's `expiresAt` bounds the join only.
+- **`session.refresh()` ends the session only when the connection is really gone.** That is when the read says the connection is revoking, revoked or closed, when the answer is not this connection, or when the answer says the connection or its access is gone. A network error, an invalid argument, a 5xx, 408 or 429 answer, a gateway's error page and any 401 about your own credential are thrown, and the call continues.
+- A read whose answer is not this connection now fails with `message_invalid` of the new type `sdk.rtc_connection_mismatch`, so it can be told apart from other `sdk.rtc_invalid` errors.
+- **A LiveKit reconnect no longer drops your selected subscriptions or your packet policy.** After a resume the session keeps them as they were; after a full reconnect, or when the sender republishes a selected track, the SDK selects it again with no new request. A reconnect still ends open frame readers, streams and RPC calls, and drops your stream and RPC handlers: register them again.
+- The server still decides delivery. Today it admits a rebuilt or republished subscription only within about 60 seconds of the subscription request, so a full reconnect after that can leave a selected track silent until you request the subscriptions again.
+- **Four operations are in the operation table as contract only.** `createRoomInvitation`, `revokeRoomInvitation`, `createRoomInvitationConnection` and `getRTCConnectionPresence` are in `SDK_PUBLIC_API_OPERATIONS` because the contract defines them, but OneSay's service does not provide them yet, so do not call them yet. The CHANGELOG says when the service provides them.
+- **No contract change.** 0.1.11 follows the same contract revision as 0.1.10, 0.1.9 and 0.1.8, so they keep working with the current service. `livekit-client` is the version 0.1.10 shipped.
+- An application that bundles the SDK from source now finds the end-to-end encryption worker: `src/rtc/livekit-e2ee-worker.mjs` loads LiveKit's own worker through `livekit-client/e2ee-worker`. The built package starts LiveKit's built worker as before.
+- The browser example walks through creating the Room, the AppSession and their Consent before it connects.
+
+### Known issues
+
+- As in 0.1.10.
+
+### Service change (no SDK change)
+
+- **An Environment without the trial is refused with 403 `capability_not_enabled`, which is not retryable.** When the Environment does not have the trial switched on for an Action (no Consent setup), OneSay's service now answers `capability_not_enabled` instead of the retryable 503 `capability_authority_unavailable`, for example on `createConsentRequest` for `room.create`. The error's `details.required_setup` (`consent_cleanup_scope`, `consent_cleanup_service` or `consent_policy`) and `details.action_id` say what is missing; `OneSayError` keeps them in `details`. 0.1.9 and 0.1.10 already know the code as not retryable: show it as "not enabled yet" and contact OneSay to switch the trial on. A 503 `capability_authority_unavailable` now always means that the service is briefly busy.
+
 ## 0.1.10 (preview)
 
 ### Changed

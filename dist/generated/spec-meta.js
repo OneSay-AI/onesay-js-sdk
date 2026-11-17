@@ -52,6 +52,10 @@ export const GRANTS = [
     "agent.execution.create",
     "agent.execution.read",
     "agent.execution.stop",
+    "agent_sandbox.read",
+    "agent_sandbox.start",
+    "agent_sandbox.stop",
+    "agent_sandbox.action.approve",
     "rtc.stream.configure",
     "rtc.stream.send",
     "rtc.stream.receive",
@@ -60,7 +64,9 @@ export const GRANTS = [
     "rtc.rpc.handle",
     "signal.data.publish",
     "signal.data.end",
-    "signal.data.subscribe"
+    "signal.data.subscribe",
+    "billing.purchase",
+    "billing.read"
 ];
 export const ERROR_CODES = [
     "authentication_required",
@@ -138,7 +144,10 @@ export const ERROR_CODES = [
     "device_capability_report_stale",
     "device_capability_unavailable",
     "service_unavailable",
-    "capability_not_enabled"
+    "capability_not_enabled",
+    "billing_product_unavailable",
+    "billing_provider_unavailable",
+    "billing_refund_exceeds_remaining"
 ];
 export const BINARY_AUDIO_HEADER_BYTES = 32;
 export const BINARY_AUDIO_FIELD_OFFSETS = {
@@ -155,3 +164,10 @@ export const BINARY_AUDIO_FIELD_OFFSETS = {
 export const BINARY_AUDIO_MAX_PAYLOAD_BYTES = 16000;
 export const BINARY_AUDIO_MAX_SAMPLES = 8000;
 export const DEVICE_PERMISSIONS_MAX_ITEMS = 32;
+export const CONTRACT_PROTOCOLS = { "current": 1, "served": [1], "identities": { "1": "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf" }, "action_protocols": {} };
+export function definingIdentity(actionId) {
+    const protocol = CONTRACT_PROTOCOLS.action_protocols[actionId] ?? 1;
+    if (!CONTRACT_PROTOCOLS.served.includes(protocol))
+        return undefined;
+    return CONTRACT_PROTOCOLS.identities[String(protocol)];
+}

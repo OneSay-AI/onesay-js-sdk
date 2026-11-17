@@ -1,5 +1,9 @@
 :root {
+  --os-page: #f6f8fa;
   --os-surface: #ffffff;
+  --os-fg: #131415;
+  --os-fg-2: #606266;
+  --os-line: #e7e9ed;
   --os-brand: #2420c5;
   --os-brand-hover: #1d1aa6;
   --os-on-brand: #ffffff;
@@ -17,7 +21,11 @@
   --os-font-mono: "Geist Mono", ui-monospace, Menlo, Consolas, var(--os-font-cjk-jp), monospace;
 }
 :root.dark, :root[data-theme="dark"] {
+  --os-page: #131415;
   --os-surface: #1d1e20;
+  --os-fg: #ffffff;
+  --os-fg-2: #c7cbd0;
+  --os-line: #404144;
   --os-brand: #5f59f0;
   --os-brand-hover: #5650eb;
   --os-on-brand: #ffffff;
@@ -25,6 +33,19 @@
   --os-brand-soft: #1f1c5c;
   --os-brand-soft-text: #bab5ff;
   --os-focus: #bab5ff;
+  }
+:root:is([data-site="website"], [data-site="developer"]):is(.dark, [data-theme="dark"]) {
+  --os-page: #262624;
+  --os-surface: #2f2f2c;
+  --os-line: #4a4844;
+  --os-fg: #f5f3ee;
+  --os-fg-2: #d3cfc7;
+  --os-brand: #5f59f0;
+  --os-brand-hover: #5550e8;
+  --os-brand-text: #bab5ff;
+  --os-focus: #cfcbff;
+  --os-brand-soft: #34316a;
+  --os-brand-soft-text: #cfcbff;
   }
 :root, [data-site="developer"] {
   --primary-50: #F2EBFF;
@@ -73,14 +94,14 @@
 @media (max-width: 767px) {
 }
 .dark [data-site="developer"] {
-  --ink: #FFFFFF;
-  --text-secondary: #C7CBD0;
-  --control-border: #91959A;
-  --border: #404144;
-  --bg-page: #131415; --bg-panel: #1D1E20; --text-link: var(--os-brand-text);
+  --ink: var(--os-fg);
+  --text-secondary: var(--os-fg-2);
+  --control-border: #8E897F;
+  --border: var(--os-line);
+  --bg-page: var(--os-page); --bg-panel: var(--os-surface); --text-link: var(--os-brand-text);
   --primary-50: var(--os-brand-soft); --primary-600: var(--os-brand); --primary-hover: var(--os-brand-hover);
   --color-action-text: var(--os-on-brand); --color-focus: var(--os-focus); --color-selected-text: var(--os-brand-soft-text);
-  --code-bg-light: #1D1E20; --code-fg-light: #E6E7E9;
+  --code-bg-light: var(--os-surface); --code-fg-light: #E6E7E9;
   }
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: light; -webkit-text-size-adjust: 100%; }

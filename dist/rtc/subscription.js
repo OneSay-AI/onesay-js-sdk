@@ -26,10 +26,13 @@ export function createAudioSubscriptions(context) {
     let disposed = false, wantedPlayback = false, expires = 0, firstUseExpires = 0;
     let policy = null;
     let bindings = [];
-    let timer;
     let pending;
     let playback;
     const attached = new Map();
+    // The accepted bindings this policy has already attached. A selected binding follows its native
+    // publication when a full reconnect rebuilds it or its sender republishes it (same bind handle and publisher identity), as an
+    // upstream application re-applies its subscription intent; a binding never attached still needs the first-use window.
+    const selected = new Set();
     const live = () => !disposed && !context.closed() && expires > Date.now();
     const checkInitialUse = () => {
         if (!live() || firstUseExpires <= Date.now())
@@ -80,17 +83,14 @@ export function createAudioSubscriptions(context) {
         dataReaders.clear();
         expires = 0;
         firstUseExpires = 0;
-        if (timer !== undefined)
-            clearTimeout(timer);
-        timer = undefined;
         bindings = [];
+        selected.clear();
         const previous = [...attached.values()];
         attached.clear();
         for (const entry of previous)
             release(entry);
         agentStates.changed();
     };
-    const reset = () => { pending?.scope.cancel(); stop(); };
     const reconcile = () => {
         if (!live()) {
             stop();
@@ -112,10 +112,10 @@ export function createAudioSubscriptions(context) {
                 match = publication;
             }
             // An ambiguous native mapping is never chosen by arrival order.
-            // A previously selected original mapping may retain playback up to its
-            // hard UX ceiling. A late/new native mapping still needs live first-use
-            // material; neither this map nor the local clock grants server authority.
-            if (match && !duplicate && (attached.get(binding.publication_id)?.publication === match || Date.now() < firstUseExpires))
+            // A previously selected mapping keeps playback until the server or the caller ends it, across a resume (the same object), a
+            // full reconnect or a republish (a new object for the same binding). A binding never selected still needs live first-use
+            // material. Neither this map nor the local clock grants server authority: the server decides every native subscription.
+            if (match && !duplicate && (selected.has(binding.publication_id) || Date.now() < firstUseExpires))
                 next.set(binding.publication_id, match);
         }
         for (const [id, entry] of attached) {
@@ -129,6 +129,7 @@ export function createAudioSubscriptions(context) {
             if (!entry) {
                 entry = { publication };
                 attached.set(id, entry);
+                selected.add(id);
                 publication.subscribe(true);
             }
             const track = publication.playback;
@@ -157,8 +158,17 @@ export function createAudioSubscriptions(context) {
     room.on("ParticipantDisconnected", changed);
     room.on("DataTrackPublished", changed);
     room.on("DataTrackUnpublished", changed);
-    room.on("Reconnecting", reset);
-    room.on("SignalReconnecting", reset);
+    // No reset on Reconnecting / SignalReconnecting. LiveKit's client keeps a resumed session's publications and re-sends their
+    // subscription state itself; a full reconnect unwinds the remote participants (ParticipantDisconnected, which releases the local
+    // attachments above) and emits TrackPublished for the rebuilt ones after Reconnected.
+    room.on("Reconnected", changed);
+    // DataTrack frame readers keep their own rule: a reconnect ends an open reader, and a new one still needs the first-use window.
+    const interruptReaders = () => { try {
+        dataReaders.clear();
+    }
+    catch { /* local cleanup only */ } };
+    room.on("Reconnecting", interruptReaders);
+    room.on("SignalReconnecting", interruptReaders);
     const api = Object.freeze({
         get subscriptionPolicy() { return policy; },
         get agentStates() { return agentStates.current; },
@@ -207,11 +217,10 @@ export function createAudioSubscriptions(context) {
                                 generation: p.publication_generation, sourceId: p.source_id, signalId: p.signal_id, participantId: p.participant_id, profile: p.profile }))),
                         });
                         bindings = material.bindings.map(binding => ({ ...binding }));
+                        // The admission's hard end is checked above for consistency only. Once installed, playback lasts until LiveKit ends
+                        // it (LiveKit unsubscribes or disconnects on money exhaustion or revocation) or the caller changes or closes it.
                         firstUseExpires = deadline;
-                        expires = hard;
-                        // Successful first use never renews business authority. This is a
-                        // local UX ceiling; native quota, Consent and revocation remain final.
-                        timer = setTimeout(stop, Math.max(1, hard - Date.now()));
+                        expires = Number.POSITIVE_INFINITY;
                         if (context.accepted) {
                             await context.accepted(scope);
                             check();
@@ -312,7 +321,8 @@ export function createAudioSubscriptions(context) {
             room.off("DataTrackPublished", changed);
             room.off("DataTrackUnpublished", changed);
             room.off("ParticipantDisconnected", changed);
-            room.off("Reconnecting", reset);
-            room.off("SignalReconnecting", reset);
+            room.off("Reconnected", changed);
+            room.off("Reconnecting", interruptReaders);
+            room.off("SignalReconnecting", interruptReaders);
         } };
 }

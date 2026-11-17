@@ -8,15 +8,60 @@ const key = value => {
 const settings = (input, operation = {}) => ({ ...copy(input), ...operation });
 const textBytes = value => { if (typeof value !== 'string') throw new TypeError('Example text must be a string.'); return new TextEncoder().encode(value); };
 
-export function createRTCExample(client, observe = () => {}, observeState = () => {}) {
-  let session, microphone, dataPublication, publishState = () => {};
+// The Room, app session and Consent steps follow the JavaScript quickstart's "JavaScript + Realtime RTC" section
+// (docs/guides/JAVASCRIPT_QUICKSTART.md) and the Actions and inputs the console's voice call test confirms
+// (apps/developer-portal/src/cloud/voice-trial-workflow.ts). `flow` carries the package's public Consent client, the SDK's
+// registry digest, the client's environment and its token provider; the Human decides every request.
+export function createRTCExample(client, observe = () => {}, observeState = () => {}, flow = null) {
+  let session, microphone, dataPublication, pendingConsent, publishState = () => {};
   const listeners = new Set();
   const live = () => {
     if (!session || session.state !== 'connected') throw new Error('Connect the original RTC session first.');
     return session;
   };
   const listen = detach => { listeners.add(detach); return detach; };
+  const steps = () => { if (!flow) throw new Error('This page has no Consent client.'); return flow; };
+  // app.session.create binds the SDK's registry digest; the page fills it when the options omit it, in the Consent input and the
+  // request alike, so both stay the same.
+  const withDigest = (actionId, input) => actionId === 'app.session.create' && input && !('registry_digest' in input)
+    ? { ...input, registry_digest: steps().registryDigest } : input;
+  const control = async (operationId, input) => {
+    key(input.idempotencyKey);
+    const response = await client.control.request({ operationId, environment: steps().environment, idempotencyKey: input.idempotencyKey,
+      body: withDigest(operationId === 'createAppSession' ? 'app.session.create' : '', copy(input.body)) });
+    return response.data;
+  };
   return Object.freeze({
+    async currentUser() {
+      const response = await client.control.request({ operationId: 'getCurrentUser', environment: steps().environment });
+      return { id: response.data.id };
+    },
+    async prepareConsent(input) {
+      const f = steps(), selected = copy(input); key(selected.idempotencyKey);
+      const action = await f.consent.normalizeConsentAction({ action_id: selected.actionId, input: withDigest(selected.actionId, selected.input) });
+      const response = await f.consent.createConsentRequest({ actor_principal_id: selected.actorId, delegation_id: null,
+        scope: { kind: 'project_environment', project_id: selected.projectId, environment_id: selected.environmentId },
+        registry_digest: f.registryDigest, action }, { environment: f.environment, idempotencyKey: selected.idempotencyKey }, f.auth);
+      pendingConsent = response.data;
+      // Show this to the Human; only their own choice goes to decideConsent.
+      return { consentRequestId: pendingConsent.id, presentation: pendingConsent.presentation };
+    },
+    async decideConsent(input) {
+      const f = steps();
+      if (!pendingConsent) throw new Error('Prepare a Consent request first.');
+      if (input.decision !== 'allow' && input.decision !== 'deny') throw new TypeError('decision is "allow" or "deny", chosen by the Human.');
+      key(input.idempotencyKey);
+      const request = pendingConsent;
+      const response = await f.consent.decideConsentRequest(request.id, { decision: input.decision, request_digest: request.request_digest,
+        wording_version: request.wording_version }, { environment: f.environment, idempotencyKey: input.idempotencyKey }, f.auth);
+      pendingConsent = undefined;
+      return { consentRequestId: request.id, state: response.data.state };
+    },
+    async createRoom(input) { return control('createRoom', input); },
+    async createAppSession(input) {
+      const created = await control('createAppSession', input);
+      return { appSessionId: created.session?.id ?? created.id, created };
+    },
     async connect(input, operation) {
       if (session && session.state !== 'closed') throw new Error('Close the existing RTC session before reconnecting.');
       for (const detach of listeners) detach(); listeners.clear();

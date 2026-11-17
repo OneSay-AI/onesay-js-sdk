@@ -325,4 +325,13 @@ export type AgentPlaybackObservation = {
     "expires_at": string;
     "facts": AgentPlaybackFacts;
 };
+export type RTCConnectionPresenceResource = {
+    "connection_id": RTCConnectionID;
+    "presence": "connected" | "disconnected" | "not_joined";
+    "reason": "left" | "connection_aborted" | "room_finished" | "revoked" | "closed" | null;
+    "observed_at": string | null;
+};
+export type RTCConnectionPresenceResponse = {
+    "data": RTCConnectionPresenceResource;
+};
 export declare function parseRTCJSON(name: string, wire: string | Uint8Array): unknown;

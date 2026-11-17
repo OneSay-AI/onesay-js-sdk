@@ -15,7 +15,6 @@ export function createSessionPackets(context) {
     let disposed = false, reconnecting = false, epoch = 0, updating = false, inFlight = 0;
     let policy = null, expires = 0, self = "";
     let selfHandle;
-    let expiryTimer;
     let bindings = new Map();
     const listeners = new Set();
     const operations = new Set();
@@ -29,20 +28,27 @@ export function createSessionPackets(context) {
         self = "";
         selfHandle = undefined;
         bindings.clear();
-        if (expiryTimer !== undefined)
-            clearTimeout(expiryTimer);
-        expiryTimer = undefined;
+        for (const scope of operations)
+            scope.cancel();
+        streams?.clear();
+        rpc?.clear();
+    };
+    // A reconnect interrupts what is in flight (packet operations, stream and RPC state) but keeps the accepted policy and its
+    // bindings, as LiveKit's client keeps the session; the session is not usable until Reconnected.
+    const interrupt = () => {
+        epoch++;
         for (const scope of operations)
             scope.cancel();
         streams?.clear();
         rpc?.clear();
     };
     const usable = () => {
-        if (!policy)
+        if (!policy || reconnecting)
             return false;
         const connection = context.connection();
-        if (disposed || context.closed() || reconnecting || expires <= Date.now() ||
-            Date.parse(connection.expiresAt) <= Date.now() || !["prepared", "active"].includes(connection.state) ||
+        // Neither the policy's hard end nor the connection's expires_at ends an installed mapping; the
+        // connection's state, revocation and the session's close do.
+        if (disposed || context.closed() || expires <= Date.now() || !["prepared", "active"].includes(connection.state) ||
             connection.participantId !== original.participantId || connection.appSessionId !== original.appSessionId ||
             connection.revokedAt !== null || connection.roomId !== policy.roomId || connection.connectionId !== policy.connectionId ||
             connection.generation !== policy.connectionGeneration || room.packetIdentity() !== self ||
@@ -58,12 +64,36 @@ export function createSessionPackets(context) {
         }
         return true;
     };
-    const disconnecting = () => { reconnecting = true; clear(); };
-    const reconnected = () => { reconnecting = false; clear(); };
-    const departed = () => { clear(); };
-    const events = ["SignalReconnecting", "Reconnecting", "Disconnected"];
+    // Each resume or full reconnect counts once; a departure decided after one began belongs to it (LiveKit's client unwinds every
+    // remote participant just before RoomEvent.Reconnecting).
+    let reconnects = 0;
+    const reconnectingNow = () => { reconnecting = true; reconnects++; interrupt(); };
+    const disconnected = () => { reconnecting = false; clear(); };
+    const reconnected = () => {
+        if (!reconnecting)
+            return;
+        reconnecting = false;
+        // A full reconnect gives the local participant a new SID and rebuilds the remote participant objects: re-resolve the same
+        // server-issued identities.
+        if (!policy)
+            return;
+        if (room.packetIdentity() !== self) {
+            clear();
+            return;
+        }
+        selfHandle = room.packetParticipant(self);
+        for (const binding of bindings.values())
+            binding.handle = room.packetParticipant(binding.identity);
+    };
+    const departed = () => {
+        const seen = reconnects;
+        queueMicrotask(() => { if (!reconnecting && reconnects === seen)
+            clear(); });
+    };
+    const events = ["SignalReconnecting", "Reconnecting"];
     for (const event of events)
-        room.on(event, disconnecting);
+        room.on(event, reconnectingNow);
+    room.on("Disconnected", disconnected);
     room.on("Reconnected", reconnected);
     room.on("ParticipantDisconnected", departed);
     const receive = (packet) => {
@@ -169,15 +199,13 @@ export function createSessionPackets(context) {
                             handles.add(handle);
                         next.set(binding.participant_id, { identity: binding.peer_identity, handle });
                     });
-                    // First use consumes the original short-lived lookup material. Keep
-                    // this same installed mapping and Stream/RPC state until the original
-                    // hard ceiling; current quota and authority remain server-enforced.
+                    // First use consumes the original short-lived lookup material. Keep this same installed mapping and Stream/RPC state
+                    // until LiveKit disconnects the call or the policy is replaced; the hard end above is checked for admission consistency only.
                     policy = accepted;
                     bindings = next;
-                    expires = hard;
+                    expires = Number.POSITIVE_INFINITY;
                     self = material.self_identity;
                     selfHandle = localHandle;
-                    expiryTimer = setTimeout(clear, Math.max(1, hard - Date.now()));
                 });
                 return await control.updatePolicy({ ...options, roomId: connection.roomId, appSessionId: connection.appSessionId,
                     connectionId: connection.connectionId, connectionGeneration: connection.generation, signal: scope.signal });
@@ -261,7 +289,8 @@ export function createSessionPackets(context) {
             detachPackets?.();
             detachPackets = undefined;
             for (const event of events)
-                room.off(event, disconnecting);
+                room.off(event, reconnectingNow);
+            room.off("Disconnected", disconnected);
             room.off("Reconnected", reconnected);
             room.off("ParticipantDisconnected", departed);
         } };

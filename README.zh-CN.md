@@ -31,7 +31,7 @@
 **这个仓库是私有的**。访问权限由OneSay提供，`npm install`会通过HTTPS用你的Git凭据获取它，这些凭据必须具备该权限（例如在Git凭据助手中保存的GitHub个人访问Token）。
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.10
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.11
 ```
 
 npm更短的`github:OneSay-AI/onesay-js-sdk`写法通过SSH获取，需要在你的GitHub账号上配置SSH密钥。

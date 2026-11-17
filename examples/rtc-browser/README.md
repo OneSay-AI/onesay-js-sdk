@@ -21,6 +21,32 @@ Use existing authorized Room, AppSession, Source and publication IDs. Get a shor
 
 Paste one operation's options into the JSON field, then click that named button. Replace every `YOUR_*` placeholder with the existing resource ID or a retained operation-specific key. The SDK validates actual canonical IDs, versions, scopes and limits. No example default grants permission.
 
+### Room, app session and Consent
+
+There is no list of app sessions to pick from, so create the Room and the app session here first. Every step that creates something needs the Human's confirmation (Consent) of exactly the input it sends: click `prepareConsent` with the step's Action and input, show the returned `presentation` to the Human, then click `decideConsent` with the decision the Human chose. Run the step with the same input after `allow`; without a decision it answers `consent_required`. The order and the inputs are those of the JavaScript quickstart's RTC section and of the console's voice call test.
+
+1. `currentUser` with `{}` returns your user ID, the `actorId` of every Consent request.
+2. The Room: `prepareConsent`, `decideConsent`, then `createRoom` with the same input as `body`:
+
+```json
+{"actorId":"YOUR_USER_ID","projectId":"YOUR_PROJECT_ID","environmentId":"YOUR_ENVIRONMENT_ID","actionId":"room.create","input":{"project_id":"YOUR_PROJECT_ID","environment_id":"YOUR_ENVIRONMENT_ID","name":"RTC call","max_participants":2,"ttl_seconds":900,"metadata":{}},"idempotencyKey":"YOUR_CONSENT_KEY"}
+```
+
+```json
+{"decision":"allow","idempotencyKey":"YOUR_DECISION_KEY"}
+```
+
+```json
+{"body":{"project_id":"YOUR_PROJECT_ID","environment_id":"YOUR_ENVIRONMENT_ID","name":"RTC call","max_participants":2,"ttl_seconds":900,"metadata":{}},"idempotencyKey":"YOUR_ROOM_KEY"}
+```
+
+3. The app session: Action `app.session.create` with `{"application_id":"YOUR_APPLICATION_ID","device_id":null,"environment_id":"YOUR_ENVIRONMENT_ID","expected_requirement_revision":null,"expected_report_revision":null,"ttl_seconds":900}`, then `createAppSession` with that input as `body`. The page adds the SDK's `registry_digest` to both when the input omits it. The result names `appSessionId`.
+4. The connection: Action `rtc.connection.create` with `{"room_id":"YOUR_ROOM_ID","app_session_id":"YOUR_APP_SESSION_ID"}`, then `connect` (below). It returns `connectionId` and `generation`.
+5. The microphone: Action `rtc.publication.create` with `{"room_id":"YOUR_ROOM_ID","app_session_id":"YOUR_APP_SESSION_ID","connection_id":"YOUR_CONNECTION_ID","connection_generation":1,"source_id":"YOUR_AUTHORIZED_MICROPHONE_SOURCE_ID","profile":"audio.rtc.v1","media_direction":"input"}` (the `generation` that `connect` returned), then `publishMicrophone` (below).
+6. Listening: Action `rtc.subscription.update` with `room_id`, `app_session_id`, `connection_id`, `connection_generation`, `expected_policy_version` and `publication_ids`, then `subscriptions` with the same publication IDs and version.
+
+A failed or unanswered step keeps its Consent request; prepare a new one only for a new input.
+
 Connect with an explicit initial receive set (empty means deny all), then click `publishMicrophone` if capture is desired:
 
 ```json

@@ -39,7 +39,7 @@ export function createDataTracks(context) {
             const key = mutationKey(settings.idempotencyKey, settings.delegationId), scope = operation(settings);
             context.publicationSlots.add(settings.sourceId);
             let track, snapshot, expires = 0, firstUseExpires = 0;
-            let terminal = false, accepted = false, timer;
+            let terminal = false, accepted = false;
             let inflight;
             const stop = () => {
                 if (terminal)
@@ -47,8 +47,6 @@ export function createDataTracks(context) {
                 terminal = true;
                 scope.cancel();
                 inflight?.cancel();
-                if (timer !== undefined)
-                    clearTimeout(timer);
                 entries.delete(settings.sourceId);
                 context.publicationSlots.delete(settings.sourceId);
                 if (track)
@@ -72,7 +70,7 @@ export function createDataTracks(context) {
                     const validated = validatePublicationAdmission(response.data, connection, settings.sourceId, "data.rtc.v1");
                     snapshot = validated.snapshot;
                     firstUseExpires = validated.expires;
-                    expires = Date.parse(snapshot.authorityExpiresAt);
+                    expires = Number.POSITIVE_INFINITY;
                     check();
                     if (Date.now() >= firstUseExpires)
                         throw invalid("RTC data publication material expired before native publish.", snapshot.publicationId);
@@ -88,9 +86,8 @@ export function createDataTracks(context) {
                     track = captured;
                     scope.check();
                     check();
-                    // This hard UX ceiling never confers continued quota or authority.
-                    // The original server/native lease independently controls every frame.
-                    timer = setTimeout(stop, Math.max(1, expires - Date.now()));
+                    // The published data track lasts until LiveKit unpublishes it or disconnects (on money exhaustion or
+                    // revocation) or the caller stops it; authority_expires_at bounds admission only.
                     const send = (frame, options = {}) => {
                         let current;
                         try {

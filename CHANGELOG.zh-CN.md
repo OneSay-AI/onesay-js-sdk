@@ -2,6 +2,28 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.11（预览版）
+
+### 变更
+
+- **已加入的通话不再因为本地计时器而结束**。SDK会一直保持通话，直到你关闭它，或者LiveKit断开它（例如账号的费用用完或访问权限被撤销）。连接的`expiresAt`只限制加入。
+- **`session.refresh()`只在连接确实失效时结束会话**。也就是读取结果表明连接正在撤销、已撤销或已关闭，返回的不是这个连接，或者返回表明连接或它的访问权限已经失效时。网络错误、无效参数、5xx、408或429响应、网关的错误页面，以及任何关于你自己凭据的401，都只会抛出错误，通话继续。
+- 返回的不是这个连接时，读取现在会以`message_invalid`失败，类型为新的`sdk.rtc_connection_mismatch`，可以和其他`sdk.rtc_invalid`错误区分开。
+- **LiveKit重连不会再丢掉你已选中的订阅和packet policy**。恢复连接后，会话保持原样；完全重连后，或者发送方重新发布已选中的音轨时，SDK会自动重新选中，不需要再发请求。重连仍然会结束正在读取的帧读取器、流和RPC调用，并清除你注册的流和RPC处理函数，需要重新注册。
+- 是否送达仍由服务端决定。目前，服务端只在订阅请求后约60秒内接受重建或重新发布的订阅，所以超过这个时间后发生完全重连，已选中的音轨可能没有声音，需要你重新请求订阅。
+- **操作表新增四个仅有接口约定的操作**。`createRoomInvitation`、`revokeRoomInvitation`、`createRoomInvitationConnection`和`getRTCConnectionPresence`已在接口约定中定义，所以出现在`SDK_PUBLIC_API_OPERATIONS`中，但OneSay服务暂未提供，请先不要调用。服务提供后，更新日志会说明。
+- **接口约定没有变化**。0.1.11与0.1.10、0.1.9、0.1.8使用同一个接口约定版本，所以这些版本在当前服务上仍可正常使用。`livekit-client`与0.1.10相同。
+- 从源码打包SDK的应用现在能找到端到端加密的worker：`src/rtc/livekit-e2ee-worker.mjs`通过`livekit-client/e2ee-worker`加载LiveKit自己的worker。构建好的包和以前一样，启动LiveKit构建好的worker。
+- 浏览器示例会在连接之前，一步步创建Room、AppSession和它们的用户同意。
+
+### 已知问题
+
+- 与0.1.10相同。
+
+### 服务端变化（SDK未变）
+
+- **未开通试用的环境会以403 `capability_not_enabled`拒绝，且不可重试。** 环境没有为某个操作开通试用（缺少用户同意设置）时，OneSay服务现在返回`capability_not_enabled`，不再返回可重试的503 `capability_authority_unavailable`，例如为`room.create`调用`createConsentRequest`时。错误的`details.required_setup`（`consent_cleanup_scope`、`consent_cleanup_service`或`consent_policy`）和`details.action_id`说明缺少的设置和对应的操作，`OneSayError`会把它们保留在`details`中。0.1.9和0.1.10已经把这个错误码视为不可重试：请显示为“尚未开通”，并联系OneSay为此环境开通试用。503 `capability_authority_unavailable`现在只表示服务暂时繁忙。
+
 ## 0.1.10（预览版）
 
 ### 变更

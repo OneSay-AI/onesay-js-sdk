@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
     "ping"
 ];
 export const SDK_PACKAGE_NAME = "@onesay/sdk";
-export const SDK_PACKAGE_VERSION = "0.1.10";
+export const SDK_PACKAGE_VERSION = "0.1.11";
 export const SDK_PACKAGE_LICENSE = "Apache-2.0";
 export const SDK_ENVIRONMENTS = {
     "production": {
@@ -355,6 +355,26 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "POST",
         "pagination": "none",
         "path": "/rooms/{room_id}/close",
+    },
+    "createRoomInvitation": {
+        "auth_required": true,
+        "grants": [
+            "room.create"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/rooms/{room_id}/invitations",
+    },
+    "revokeRoomInvitation": {
+        "auth_required": true,
+        "grants": [
+            "room.close"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/rooms/{room_id}/invitations/{invitation_id}/revoke",
     },
     "listRoomParticipants": {
         "auth_required": true,
@@ -560,6 +580,14 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "pagination": "none",
         "path": "/delegations/{delegation_id}/revoke",
     },
+    "createRoomInvitationConnection": {
+        "auth_required": false,
+        "grants": [],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/room-invitations/connections",
+    },
     "createRTCConnection": {
         "auth_required": true,
         "grants": [
@@ -599,6 +627,16 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "GET",
         "pagination": "none",
         "path": "/rtc/connections/{connection_id}/media-keys",
+    },
+    "getRTCConnectionPresence": {
+        "auth_required": true,
+        "grants": [
+            "room.join"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "none",
+        "path": "/rtc/connections/{connection_id}/presence",
     },
     "createRTCPublication": {
         "auth_required": true,

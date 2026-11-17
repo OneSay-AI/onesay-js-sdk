@@ -188,7 +188,14 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
                   sdk.ParticipantKind?.AGENT === undefined || participant.kind !== sdk.ParticipantKind.AGENT) return "unknown";
               return projectSubscribedAgentState(participant.attributes["lk.agent.state"]);
             },
-            subscribe(enabled: boolean) { item.setSubscribed(enabled); },
+            subscribe(enabled: boolean) {
+              // LiveKit's RemoteParticipant keeps a torn-down publication's UpdateSubscription listener (unpublishTrack does not
+              // remove it), so an unsubscribe on an object a full reconnect or a republish replaced would still reach the signal
+              // channel for the same track SID and could unsubscribe its replacement. LiveKit already dropped the old one.
+              if (!enabled && (room.remoteParticipants.get(publisherIdentity) !== participant ||
+                  ![...participant.audioTrackPublications.values()].includes(item))) return;
+              item.setSubscribed(enabled);
+            },
             get playback() {
               const track = item.track;
               if (!track) return undefined;

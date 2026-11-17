@@ -57,7 +57,7 @@ export function createAudioSession(context) {
                 const key = mutationKey(settings.idempotencyKey, settings.delegationId), scope = operation(settings), connection = context.connection();
                 slots.add(settings.sourceId);
                 let track, snapshot;
-                let state = "stopped", timer;
+                let state = "stopped";
                 let handle = "", accepted = false, terminal = false;
                 const stop = () => {
                     if (terminal)
@@ -65,8 +65,6 @@ export function createAudioSession(context) {
                     terminal = true;
                     state = "stopped";
                     scope.cancel();
-                    if (timer !== undefined)
-                        clearTimeout(timer);
                     if (track) {
                         track.stop();
                         // Local capture stops synchronously; a lost unpublish response is
@@ -127,10 +125,9 @@ export function createAudioSession(context) {
                         check();
                         handle = "";
                         data.binding_material.bind_handle = "";
-                        // First-use material was consumed above. This UX timer follows the original
-                        // business hard ceiling; server-native quota/authority gates remain final.
+                        // First-use material was consumed above. The published microphone lasts until LiveKit ends it (it unpublishes
+                        // or disconnects on money exhaustion or revocation) or the caller stops it; authority_expires_at bounds admission only.
                         state = "publishing";
-                        timer = setTimeout(stop, Math.max(1, Date.parse(snapshot.authorityExpiresAt) - Date.now()));
                         let endKey, ending;
                         let changing;
                         const changeMute = (muted, settings = {}) => {

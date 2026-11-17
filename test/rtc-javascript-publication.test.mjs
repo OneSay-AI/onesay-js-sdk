@@ -93,6 +93,7 @@ test('Human audio retains separate first-use and business-hard deadlines',()=>{
  assert(dataAdmission.expires<Date.parse(dataAdmission.snapshot.authorityExpiresAt));
 });
 
+// no local timer ends the published microphone; only the caller or LiveKit does.
 test('consumed first-use audio material does not become the local business lifetime',async()=>{
  const timers=[],originalTimeout=globalThis.setTimeout;
  const c={...connection(),expiresAt:new Date(Date.now()+240000).toISOString()};
@@ -104,12 +105,25 @@ test('consumed first-use audio material does not become the local business lifet
  try{
   const result=await audio.api.publishMicrophone({sourceId:id('src')});
   assert.equal(result.state,'publishing');assert.equal(publishes,1);assert.equal(stops,0);
-  assert(timers.at(-1)>170000&&timers.at(-1)<=180000);
+  assert(!timers.some(delay=>delay>170000&&delay<=180000),'no local timer at the publication authority end');
   assert.equal(value.data.binding_material.bind_handle,'');
  }finally{audio.dispose();globalThis.setTimeout=originalTimeout;}
  assert.equal(stops,1);
 });
 
+test('the publication authority end does not stop a published microphone',async t=>{
+ const now=Date.now();t.mock.timers.enable({apis:['Date','setTimeout'],now});
+ const c={...connection(),expiresAt:new Date(now+240000).toISOString()};
+ const value=admission();value.data.authority_expires_at=new Date(now+30000).toISOString();value.data.binding_material.expires_at=value.data.authority_expires_at;
+ let stops=0;const track={publish:async()=>{},unpublish:async()=>{},stop(){stops++},mute:async()=>{},unmute:async()=>{}};
+ const audio=createAudioSession({...context(async()=>value),connection:()=>c,room:{captureMicrophone:async()=>track}});
+ try{
+  const result=await audio.api.publishMicrophone({sourceId:id('src')});
+  t.mock.timers.tick(30001);assert.equal(stops,0);assert.equal(result.state,'publishing');
+  t.mock.timers.tick(3600000);assert.equal(stops,0);assert.equal(result.state,'publishing');
+ }finally{audio.dispose();}
+ assert.equal(stops,1);
+});
 test('long business authority cannot rescue material that expires during capture',async()=>{
  const start=Date.now(),originalNow=Date.now;
  const c={...connection(),expiresAt:new Date(start+240000).toISOString()};

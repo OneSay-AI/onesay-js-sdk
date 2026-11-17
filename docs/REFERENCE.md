@@ -115,11 +115,11 @@ other capture. Other start failures are `client_audio_capture_failed`.
 
 For new Human audio, the first-use `binding_material.expires_at` is at most 60
 seconds away and within current quota; capture and publication must finish while
-that material is still valid. After it is used, the local capture timer follows
-the original `authorityExpiresAt`, which may be later. That timer only cleans up
-the local capture; it never extends server authority or quota. Saved material
-cannot be refreshed by replaying a request; earlier publications and DataTracks
-keep their earlier deadline.
+that material is still valid. After it is used, the published microphone keeps
+running until you stop it, the session closes, or the publication or the call
+ends (for example when the money runs out or access is revoked);
+`authorityExpiresAt` bounds admission only. Saved material cannot be refreshed by
+replaying a request.
 
 The publisher uses the `audio/opus` profile with RED disabled; codec overrides
 are not exposed. Public types require no native SDK types; there is no public
@@ -132,8 +132,15 @@ replaces the exact set of publications you receive, through current OneSay
 authority. An empty list stops reception. Call `session.audio.enablePlayback()`
 directly from a user gesture when the browser requires it. `subscriptionPolicy`
 reports the policy the server accepted; `playbackEnabled` reports local browser
-playback only. Expiry, reconnect and closure discard the private native
-mappings; after a reconnect, request the subscriptions again.
+playback only. Expiry and closure discard the private native mappings. A
+LiveKit reconnect keeps them, as LiveKit's own client keeps its subscriptions:
+a resumed session keeps every selected publication, and when LiveKit rebuilds a
+selected publication (a full reconnect) or its sender republishes it, the SDK
+selects it again with no new request. The server still decides delivery: today
+it admits a rebuilt or republished subscription only within the first-use
+window (about 60 seconds after the request), so after that window a full
+reconnect or a republish can leave a selected publication silent until you
+request the subscriptions again.
 
 When `initialSubscriptions` is omitted, the server may keep one bounded first
 preparation for the live connection. The first explicit nonempty
@@ -150,25 +157,38 @@ selections keep their joint deadline. First-use material must be live, at most
 60 seconds away, and no later than the policy authority or the original
 connection expiry.
 
-Initial subscription material is checked before and after the join. Late or
-replacement mappings cannot use expired material. An already selected mapping
-may stay attached locally up to its hard ceiling; current quota, Grant, Consent
-and revocation checks still decide whether media is permitted. A reconnect
-discards the mappings and requires a new successful subscription request.
-Saved material is never renewed locally.
+Initial subscription material is checked before and after the join. A late
+first mapping of a publication never selected cannot use expired material. An
+already selected mapping stays attached, and follows a rebuilt or republished
+publication with the same accepted binding, until the session closes or the
+server ends it; current quota, Grant, Consent, revocation and (for a new native
+subscription) the first-use window above still decide whether media is
+permitted. Saved material is never renewed locally.
 
-After a successful join, the SDK's cleanup timer follows the original connection
-resource expiry. The short connection material is still checked at every
-initial join step. Neither local timer is authority.
+After a successful join, no local timer ends the session: it lasts until you
+close it or the server disconnects it. The connection's `expiresAt` and the short
+connection material bound the join only and are checked at every initial join
+step. `session.refresh()` ends the session only when the read says the
+connection is revoking, revoked or closed, when the answer is not this
+connection, or when the answer says the connection or its access is gone:
+`resource_not_found`, `room_closed`, `resource_owner_mismatch`,
+`project_environment_mismatch`, `principal_suspended`, `device_revoked`,
+`app_session_revoked` or `app_session_closed`. Any other failure is thrown and
+the call continues: a network error, a cancellation, an invalid argument, a 5xx,
+408 or 429 answer, a reply that is not a OneSay error (such as a gateway's error
+page), and any 401 about your own credential, which the call does not depend on.
 
 ## Explicit RTC RPC
 
 Packets, streams and RPC share one explicit connection policy. The short-lived
 packet material must still be live when that policy is first installed. After
-installation, the policy lasts until its hard authority deadline; material
-expiry alone does not reset an active writer, handler, rate budget or invocation
-limit. A reconnect, peer replacement or revocation ends it. The server's rolling
-quota checks still apply and may stop traffic before that deadline. The SDK
+installation, the policy lasts until the session closes or the policy is
+replaced; material expiry alone does not reset an active writer, handler, rate
+budget or invocation limit. A peer replacement or revocation ends it. A LiveKit
+reconnect keeps the policy and its peer mapping (usable again once the session
+is `connected`), but stops in-flight packets, streams and RPC calls and drops
+your stream and RPC handlers; register them again (no new request is needed).
+The server's rolling quota checks still apply and may stop traffic. The SDK
 neither renews authority nor fetches fresh material automatically.
 
 `session.packets.rpc` exposes `register(method, handler)` and `call(options)`
