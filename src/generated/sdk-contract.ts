@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
   "ping"
 ] as const;
 export const SDK_PACKAGE_NAME = "@onesay/sdk" as const;
-export const SDK_PACKAGE_VERSION = "0.1.11" as const;
+export const SDK_PACKAGE_VERSION = "0.1.12" as const;
 export const SDK_PACKAGE_LICENSE = "Apache-2.0" as const;
 export const SDK_ENVIRONMENTS = {
   "production": {
@@ -208,6 +208,46 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "method": "GET",
     "pagination": "bounded-summary",
     "path": "/me",
+  },
+  "getBillingBalance": {
+    "auth_required": true,
+    "grants": [
+      "billing.read"
+    ],
+    "idempotency": "not-applicable",
+    "method": "GET",
+    "pagination": "none",
+    "path": "/organizations/{organization_id}/billing/balance",
+  },
+  "listBillingProducts": {
+    "auth_required": true,
+    "grants": [
+      "billing.read"
+    ],
+    "idempotency": "not-applicable",
+    "method": "GET",
+    "pagination": "bounded-summary",
+    "path": "/organizations/{organization_id}/billing/products",
+  },
+  "listBillingOrders": {
+    "auth_required": true,
+    "grants": [
+      "billing.read"
+    ],
+    "idempotency": "not-applicable",
+    "method": "GET",
+    "pagination": "cursor",
+    "path": "/organizations/{organization_id}/billing/orders",
+  },
+  "listBillingDocuments": {
+    "auth_required": true,
+    "grants": [
+      "billing.read"
+    ],
+    "idempotency": "not-applicable",
+    "method": "GET",
+    "pagination": "cursor",
+    "path": "/organizations/{organization_id}/billing/documents",
   },
   "listProjects": {
     "auth_required": true,
@@ -465,6 +505,16 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "pagination": "none",
     "path": "/usage/summary",
   },
+  "listUsageEvents": {
+    "auth_required": true,
+    "grants": [
+      "usage.read"
+    ],
+    "idempotency": "not-applicable",
+    "method": "GET",
+    "pagination": "cursor",
+    "path": "/usage/events",
+  },
   "createAppSession": {
     "auth_required": true,
     "grants": [
@@ -712,7 +762,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "method": "PUT",
     "pagination": "none",
     "path": "/rooms/{room_id}/rtc/packet-policy",
-  }
+  },
 } as const;
 export const ROOM_EVENTS = {
   "Connected": "room.connected",

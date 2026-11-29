@@ -15,6 +15,7 @@ export * from "./onesay-client.ts";
 export * from "./task/client.ts";
 export type { RTCClient, RTCSession, RTCConnection, RTCSessionState, RTCConnectOptions, RTCMutationOptions, RTCOperationOptions } from "./rtc/client.ts";
 export type { RTCConnectionQuality } from "./rtc/quality.ts";
+export type { RTCRoomPresence, RTCParticipantLeftReason } from "./rtc/presence.ts";
 export type { RTCPublication, RTCAudioPublication, RTCAudioSession, RTCPublishMicrophoneOptions } from "./rtc/publication-types.ts";
 export type { RTCDataTrackFrame, RTCDataTrackPublication, RTCDataTracks, RTCDataTrackReadOptions, RTCPublishDataTrackOptions } from "./rtc/data-track-types.ts";
 export * from "./errors/onesay-error.ts";

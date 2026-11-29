@@ -4,7 +4,7 @@
 
 请私下发送到`security@onesay.com`，不要提交公开的issue。
 
-请写明SDK版本、浏览器或运行环境、复现步骤和影响。不要发送凭据或访问令牌。我们会在3个工作日内确认收到。
+请写明SDK版本、浏览器或运行环境、复现步骤和影响。不要发送凭据或访问令牌。OneSay会在3个工作日内确认收到。
 
 ## 支持的版本
 
@@ -23,7 +23,7 @@
 
 ## 依赖
 
-本SDK的实时路径使用`livekit-client`以及`THIRD_PARTY_NOTICES.md`中列出的包。`package.json`写明`livekit-client`的确切版本，`package-lock.json`记录我们测试时的依赖树。安装这个包的应用会解析自己的依赖树。如果你认为问题出在某个依赖中，请按上述方式告诉我们，也可以向其维护者报告。
+本SDK的实时路径使用`livekit-client`以及`THIRD_PARTY_NOTICES.md`中列出的包。`package.json`写明`livekit-client`的确切版本，`package-lock.json`记录这个包测试时的依赖树。安装这个包的应用会解析自己的依赖树。如果你认为问题出在某个依赖中，请按上述方式告诉OneSay，也可以向其维护者报告。
 
 ## 你的责任
 

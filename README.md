@@ -15,15 +15,15 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 | Voice tasks | The Realtime WebSocket transport, with typed events and errors, acknowledgements, backlog and replay, and bounded reconnect |
 | Audio | Send PCM16LE audio you have already captured; conversion utilities work on the sample buffers you supply |
 | RTC sessions | Join a room, publish a microphone, receive audio, and refresh and close the session |
-| RTC RPC and data tracks | Code for explicit RPC calls and data tracks in a room. OneSay's server reports packets and data tracks as not offered today, and we have not verified RPC against it |
+| RTC RPC and data tracks | Code for explicit RPC calls and data tracks in a room. OneSay's server reports packets and data tracks as not offered today, and I have not verified RPC against it |
 | AI Agents | Create, read and stop an Agent in a room |
 | Control API | Environment selection, token-provider authentication and bounded requests |
 
 ## Requirements
 
-- **Node.js 24** is the version we test with. Other versions are untested.
-- **ES modules or CommonJS.** The package is built as an ES module and loads from both: `import` it from an ES module, or `require("@onesay/sdk")` from CommonJS (Node.js 24 loads the ES module build through `require`). The quick start below uses top-level `await`, which needs an ES module (`"type": "module"` in your `package.json`, or a `.mjs` or `.mts` file); in a CommonJS file, put those lines inside an `async` function. TypeScript resolves the package's types with `moduleResolution` `nodenext`, `bundler` or `node10`. `require` of an ES module needs Node.js 20.19 or later, or 22.12 or later (we test with Node.js 24 only); in a CommonJS project, TypeScript's `--module nodenext` needs TypeScript 5.8 or later.
-- **Browsers:** this package's own tests run in Node.js, and it has not been run in a browser as published.
+- **Node.js 22.12 or later.** I test with Node.js 24. Task Voice and RTC use the global `WebSocket`, which Node.js 22 and later provide.
+- **ES modules or CommonJS.** The package is built as an ES module and loads from both: `import` it from an ES module, or `require("@onesay/sdk")` from CommonJS (Node.js 22.12 and later load the ES module build through `require`). The quick start below uses top-level `await`, which needs an ES module (`"type": "module"` in your `package.json`, or a `.mjs` or `.mts` file); in a CommonJS file, put those lines inside an `async` function. TypeScript resolves the package's types with `moduleResolution` `nodenext`, `bundler` or `node10`. `require` of an ES module needs Node.js 20.19 or later, or 22.12 or later (I test with Node.js 24 only); in a CommonJS project, TypeScript's `--module nodenext` needs TypeScript 5.8 or later.
+- **Browsers:** this package's own tests run in Node.js. This release's files were also run in Chrome, in a local test; no other browser was run. `examples/rtc-browser` has not been run.
 - **A OneSay account and project, and the Control API and Realtime URLs OneSay gives you.** Pass them to `setCustomEndpoints`, and use `environment: "custom"`. Production is not offered yet.
 
 ## Installation
@@ -31,7 +31,7 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 **This repository is private.** OneSay gives you access, and `npm install` fetches it over HTTPS with your Git credentials, which must have that access (for example a GitHub personal access token in your Git credential helper).
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.11
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.12
 ```
 
 npm's shorter `github:OneSay-AI/onesay-js-sdk` form fetches over SSH, so it needs an SSH key on your GitHub account.
@@ -70,7 +70,7 @@ Until you call `setCustomEndpoints`, `environment: "custom"` is refused with an 
 
 Pass both URLs with their `/v1` path, as OneSay gives them: `https://<Control API host>/v1` and `wss://<Realtime host>/v1`, with no trailing slash. The SDK appends each request's path (for example `/rooms`) to the Control API URL, so a URL without `/v1` reaches no route.
 
-`fetchTokenFromYourServer` is yours: browsers must never hold a platform secret. In a browser, `tokenProvider` returns the signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service (Authorization Code with PKCE, through the sign-in client of your environment). It is never an API key: `OneSayClient` refuses an `apiKey` option (`authentication_required`), and a `tokenProvider` that returns an API key fails with `token_invalid`. The SDK asks `tokenProvider` again for each Control API request, so return a current token; an expired one fails with `token_expired`. **Signing in from your own page is not offered yet:** today a person signs in through OneSay's Console, so code that needs such a token cannot yet run from your own page alone. Ask OneSay about it with your account. `close()` disconnects locally before it asks the server to revoke the connection, so a `revoking` state does not yet mean the revocation has taken effect. An action that needs user consent answers with a Consent-required response: complete the confirmation, then retry.
+`fetchTokenFromYourServer` is yours: browsers must never hold a platform secret. In a browser, `tokenProvider` returns the signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service (Authorization Code with PKCE, through the sign-in client of your environment). It is never an API key: `OneSayClient` refuses an `apiKey` option (`authentication_required`), and a `tokenProvider` that returns an API key fails with `token_invalid`. The SDK asks `tokenProvider` again for each Control API request, so return a current token; an expired one fails with `token_expired`. **Signing in from your own page is not offered yet:** today a person signs in through OneSay's Console, so code that needs such a token cannot yet run from your own page alone. Ask OneSay about it with your account. `close()` only disconnects: it sends no revoke request and asks for no confirmation, and its result's `state` is the last one read. To end the connection on the server yourself, call `client.rtc.revoke`; a `revoking` state does not yet mean the revocation has taken effect. An action that needs user consent answers with a Consent-required response: complete the confirmation, then retry.
 
 For a call with an AI Agent from start to stop, read the [quickstart](docs/QUICKSTART.md).
 

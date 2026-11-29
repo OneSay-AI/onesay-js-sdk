@@ -8,5 +8,6 @@ export declare function operation(options: RTCOperationOptions): {
     cancel(): void;
     check(): void;
     race<T>(promise: Promise<T>): Promise<T>;
+    native<T>(promise: Promise<T>): Promise<T>;
     dispose(): void;
 };

@@ -4,7 +4,7 @@
 
 This guide connects a browser to a room, publishes the microphone, starts an AI Agent and plays its voice.
 
-**Where this stands.** This snippet shows the calls in order. It has not been run as written against the published package, so read it as the shape of a call, not as a tested sample.
+**Where this stands.** This snippet shows the calls in order. It has not been run as written, so read it as the shape of a call, not as a tested sample. The same calls were run with this release in Chrome, in a local test (see the release notes).
 
 ## What you need
 
@@ -59,22 +59,13 @@ The server checks Grant, Consent, Source, model and budget on every operation. I
 
 ## 4. Play the Agent's voice
 
-Read the Agent's output publication from its `playback`, and subscribe to it. `expectedPolicyVersion` is `0` before your first subscription, and after that the `policyVersion` the last call returned:
+Turn on the sound, directly from a user gesture when the browser requires it:
 
 ```ts
-const current = await client.rtc.agents.get(roomId, agent.agentExecutionId);
-const output = current.playback?.facts.outputPublicationId;
-
-if (output) {
-  await session.audio.setSubscriptions({
-    publicationIds: [output],
-    expectedPolicyVersion,
-    idempotencyKey: subscriptionKey,
-  });
-}
+await session.audio.enablePlayback();
 ```
 
-Call `session.audio.enablePlayback()` directly from a user gesture when the browser requires it. `playback` can be null, and null means not known yet, so read again until it is there.
+With `session.capabilities.autoSubscribe` `true`, LiveKit delivers the Agent's voice to your connection and the SDK plays it: you do not wait for the Agent or select its voice. If `autoSubscribe` is `false`, the page does not hear the Agent: today `setSubscriptions` is refused for an Agent started in the Room. Read the Agent with `client.rtc.agents.get`, at most once every 2 seconds.
 
 ## 5. Stop and close
 
@@ -83,15 +74,18 @@ await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: a
 await session.close();
 ```
 
-During a call, read the Agent's state no more often than about every 10 seconds, or rely on the events: frequent reads have been seen to end calls. Use a different key for create and for stop. An accepted stop request does not mean the Agent has stopped: read `observedState` and `effectiveStoppedAt` from `agents.get`. A local `closed` does not mean the server has revoked the connection.
+Every Control API request, reads of the Agent included, counts toward one request limit per user that all requests share; a request over it is refused with `429 rate_limited` and can be retried a little later. The limit is set per environment. Use a different key for create and for stop. An accepted stop request does not mean the Agent has stopped: read `observedState` and `effectiveStoppedAt` from `agents.get`. `close()` only disconnects you: a local `closed` does not mean the server has revoked the connection.
 
 ## If something goes wrong
 
 | What you see | What it means |
 | --- | --- |
 | A Consent-required error | Complete the Consent confirmation, then retry |
-| Retryable `client_network_unavailable`, with `resourceId` | The join was refused. Use a new key for a new connect, and revoke or let expire the previous admission |
+| `grant_missing` (403) or `room_closed` (409) from `connect` | The server refused the join, or the Room no longer exists. Do not retry: ask for authorization again first |
+| Retryable `client_network_unavailable` from `connect`, with `resourceId` | The network or the server could not be reached. Use a new key for a new connect, and revoke or let expire the previous admission |
+| `client_permission_denied` or `client_device_not_found` from `publishMicrophone` | The microphone was refused, or there is none. Do not retry before the person has changed that |
 | Retryable `resource_busy` from `publishMicrophone` | Another capture holds the microphone. The SDK never takes it over |
+| Retryable `client_audio_capture_failed` from `publishMicrophone` | The capture could not start for another reason, for example the microphone named by `deviceId` is gone |
 
 ## Next
 

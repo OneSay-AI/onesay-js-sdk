@@ -351,7 +351,7 @@ function validAgentExecutionRelations(name, value, time) {
     const execution = (name.endsWith("Response") ? value.data : value);
     const beforeOrEqual = { start: '', end: '', relation: 'lte' };
     if (!time.relation(beforeOrEqual, execution.created_at, execution.updated_at) ||
-        !time.relation({ start: '', end: '', relation: 'positive_at_most', seconds: time.maxDurationSeconds }, execution.created_at, execution.expires_at) ||
+        !time.relation({ start: '', end: '', relation: 'lt' }, execution.created_at, execution.expires_at) ||
         new Set(execution.publication_ids).size !== execution.publication_ids.length)
         return false;
     if (execution.playback !== null && (execution.desired_state !== 'active' ||
@@ -394,7 +394,7 @@ export function parseRTCJSON(name, wire) {
     if (new TextEncoder().encode(text).length > 32768)
         throw new RangeError('rtc_message_invalid');
     const value = parseStrictWireJSON(text, { tokens: name.startsWith('RTCPacket') ? 797 : 256, depth: 16 });
-    if (!matches(value, definitions[name]) || !validRTCSubscriptionRelations(name, value, { maxDurationSeconds: 1200, relation: wireTimeRelation }))
+    if (!matches(value, definitions[name]) || !validRTCSubscriptionRelations(name, value, { relation: wireTimeRelation }))
         throw new RangeError('rtc_message_invalid');
     return value;
 }

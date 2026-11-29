@@ -8,6 +8,9 @@ export const GRANTS = [
   "credential.create",
   "credential.read",
   "credential.revoke",
+  "integration.connection.create",
+  "integration.connection.read",
+  "integration.connection.revoke",
   "device.create",
   "device.read",
   "device.update",
@@ -66,7 +69,32 @@ export const GRANTS = [
   "signal.data.end",
   "signal.data.subscribe",
   "billing.purchase",
-  "billing.read"
+  "billing.read",
+  "agent.avatar.read",
+  "inbox.manage",
+  "artifact.summary.create",
+  "agent.call.start",
+  "inbox.read",
+  "voice_widget.manage",
+  "voice_widget.read",
+  "commerce.catalog.manage",
+  "commerce.catalog.read",
+  "commerce.order.create",
+  "commerce.order.manage",
+  "commerce.order.read",
+  "pay.order.open",
+  "pay.order.read",
+  "device.configuration.read",
+  "device.configuration.update",
+  "livekit.room_join",
+  "livekit.publish:microphone",
+  "livekit.publish:camera",
+  "livekit.publish:screen_share",
+  "livekit.publish:screen_share_audio",
+  "livekit.subscribe",
+  "livekit.publish_data",
+  "livekit.update_own_metadata",
+  "livekit.agent_dispatch"
 ] as const;
 export const ERROR_CODES = [
   "authentication_required",
@@ -130,6 +158,8 @@ export const ERROR_CODES = [
   "client_network_unavailable",
   "client_no_memory",
   "resource_busy",
+  "client_permission_denied",
+  "client_device_not_found",
   "application_requirements_missing",
   "application_incompatible",
   "capability_revision_conflict",
@@ -147,7 +177,14 @@ export const ERROR_CODES = [
   "capability_not_enabled",
   "billing_product_unavailable",
   "billing_provider_unavailable",
-  "billing_refund_exceeds_remaining"
+  "billing_refund_exceeds_remaining",
+  "catalog_draft_stale",
+  "order_revision_stale",
+  "order_quote_stale",
+  "device_configuration_version_stale",
+  "device_configuration_invalid",
+  "board_not_enabled",
+  "content_blocked"
 ] as const;
 export const BINARY_AUDIO_HEADER_BYTES = 32 as const;
 export const BINARY_AUDIO_FIELD_OFFSETS = {

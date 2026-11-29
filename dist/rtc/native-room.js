@@ -1,6 +1,7 @@
 import { projectSubscribedAgentState } from "./subscribed-agent-state.js";
 import { OneSayError } from "../errors/onesay-error.js";
 import { projectConnectionQuality } from "./quality.js";
+import { joinTokenSubscribes } from "./join-grant-view.js";
 // Internal dependency adapter. The public SDK does not export a native Room;
 // current OneSay admission and business projections belong to the RTC facade.
 // Dynamic import keeps task-only consumers from initializing the media SDK.
@@ -8,7 +9,6 @@ export async function createNativeRoom(encryption) {
     const { Room } = await import("livekit-client");
     return new Room({
         adaptiveStream: false,
-        dynacast: true,
         dataStream: { maxPayloadByteLength: 64 * 1024 },
         ...(encryption ? { e2ee: encryption } : {}),
     });
@@ -95,6 +95,38 @@ function dataPublicationFailure(error) {
     }
     return new OneSayError("client_network_unavailable", "RTC data publication did not complete.", { retryable: false, type: "sdk.rtc_data_publish_unknown" });
 }
+/**
+ * A server's refusal of the join, read from livekit-client 2.22.3's own ConnectionError (src/room/errors.ts:39-48, 132-160), or
+ * undefined for every other failure, which client.ts reports as client_network_unavailable, retryable.
+ *
+ * Refusals are reasons upstream's own join and resume never retry (src/room/RTCEngine.ts:421-439, src/api/SignalClient.ts:114-126,
+ * src/room/Room.ts:909-913): NotAllowed, the validate answer 401 or 403 (SignalClient.ts:1296-1301) or 404 "requested room does not
+ * exist" (1289-1292), and a LeaveRequest
+ * whose protocol DisconnectReason (ConnectionError.leaveRequest's context, errors.ts:147) refuses this join: JOIN_FAILURE (the answer
+ * of a join the server cannot accept, as OneSay's native policy refuses a denied join), PARTICIPANT_REMOVED, USER_REJECTED
+ * (upstream's own DisconnectReason for NotAllowed, src/room/utils.ts:782-783), ROOM_DELETED and ROOM_CLOSED. Every other leave
+ * reason (SERVER_SHUTDOWN, SIGNAL_CLOSE, MIGRATION, ...), ServerUnreachable, Timeout, WebSocket, InternalError, ServiceNotFound and
+ * Cancelled stay retryable: a later attempt can pass. The upstream message is not passed on (it may carry the server URL).
+ */
+export function joinRefusal(error, sdk) {
+    if (typeof sdk.ConnectionError !== "function" || !(error instanceof sdk.ConnectionError))
+        return undefined;
+    const { ConnectionErrorReason: reasons, DisconnectReason: leaves } = sdk;
+    // The status is the one the error catalog gives the code (grant_missing 403, room_closed 409); LiveKit's validate status (401, 403,
+    // 404) only selects the code and is not passed on.
+    const refused = (code) => new OneSayError(code, code === "room_closed"
+        ? "The RTC Room is closed; the server refused the join." : "The server refused the RTC join.", { retryable: false, type: "sdk.rtc_connect", status: code === "room_closed" ? 409 : 403 });
+    if (error.reason === reasons.NotAllowed)
+        return refused(error.status === 404 ? "room_closed" : "grant_missing");
+    if (error.reason !== reasons.LeaveRequest)
+        return undefined;
+    const leave = error.context;
+    if (leave === leaves.ROOM_DELETED || leave === leaves.ROOM_CLOSED)
+        return refused("room_closed");
+    if (leave === leaves.JOIN_FAILURE || leave === leaves.PARTICIPANT_REMOVED || leave === leaves.USER_REJECTED)
+        return refused("grant_missing");
+    return undefined;
+}
 // The native entry above remains private. The SDK's clients receive only this
 // small interface; all upstream types, event names and media operations stay here.
 export function adaptNativeRoom(room, sdk) {
@@ -134,7 +166,12 @@ export function adaptNativeRoom(room, sdk) {
         });
     };
     return Object.freeze({
-        connect: (url, token) => room.connect(url, token, { autoSubscribe: false, maxRetries: 0, websocketTimeout: 5000, peerConnectionTimeout: 5000 }),
+        // A join token with canSubscribe (a voice room member, an Agent conversation's caller) connects with LiveKit's own defaults
+        // (autoSubscribe true, maxRetries 1, 15 s timeouts), as LiveKit's clients do; every other token is policy-subscribed and sets only
+        // autoSubscribe false: its timeouts and retry are upstream's too.
+        connect: (url, token) => (joinTokenSubscribes(token) ? room.connect(url, token)
+            : room.connect(url, token, { autoSubscribe: false }))
+            .catch((error) => { throw joinRefusal(error, sdk) ?? error; }),
         disconnect: () => room.disconnect(),
         async enableMediaEncryption() {
             if (!room.hasE2EESetup)
@@ -155,7 +192,15 @@ export function adaptNativeRoom(room, sdk) {
         on(event, listener) { room.on(eventName(event), listener); },
         off(event, listener) { room.off(eventName(event), listener); },
         async captureMicrophone(deviceId) {
-            const track = await sdk.createLocalAudioTrack(deviceId === undefined ? {} : { deviceId: { exact: deviceId } });
+            // An explicit device choice never falls back to another microphone (upstream retries with `ideal`). A failure is classified
+            // by upstream's own MediaDeviceFailure.getFailure; only that reason crosses.
+            let track;
+            try {
+                track = await sdk.createLocalAudioTrack(deviceId === undefined ? {} : { deviceId: { exact: deviceId } });
+            }
+            catch (error) {
+                throw Object.freeze({ failure: sdk.MediaDeviceFailure.getFailure(error) ?? "Other" });
+            }
             return Object.freeze({
                 stop: () => track.stop(),
                 // Match the admitted audio/opus profile. Upstream RED defaults on, but
@@ -175,6 +220,67 @@ export function adaptNativeRoom(room, sdk) {
             room.on(sdk.RoomEvent.ParticipantAttributesChanged, changed);
             return () => { room.off(sdk.RoomEvent.ParticipantAttributesChanged, changed); };
         },
+        presence() {
+            // Counts and the local order only; the native participants never leave this adapter.
+            if (room.state === sdk.ConnectionState.Disconnected)
+                return { participants: 0, publishingAudio: 0, localJoinOrder: null };
+            const local = room.localParticipant;
+            const everyone = [local, ...room.remoteParticipants.values()];
+            const microphone = (participant) => [...participant.audioTrackPublications.values()]
+                .some(publication => publication.kind === "audio" && publication.source === sdk.Track.Source.Microphone);
+            // Participant.joinedAt (livekit-client 2.22.3 src/room/participant/Participant.ts line 235) is the server's join time in whole
+            // seconds; the participant sid breaks ties so every browser in the Room computes the same order.
+            const joined = (participant) => participant.joinedAt?.getTime() ?? Number.POSITIVE_INFINITY;
+            const order = local.sid ? [...everyone].sort((a, b) => joined(a) - joined(b) || (a.sid < b.sid ? -1 : a.sid > b.sid ? 1 : 0)).indexOf(local) : -1;
+            return { participants: everyone.length, publishingAudio: everyone.filter(microphone).length, localJoinOrder: order < 0 ? null : order };
+        },
+        reconnecting: () => room.state === sdk.ConnectionState.Reconnecting,
+        presentIdentity: (identity) => room.remoteParticipants.has(identity),
+        onPresenceEvent(listener) {
+            // The event set of @livekit/components-core 0.12.16 connectedParticipantsObserver (src/observables/participant.ts line 188):
+            // ParticipantConnected, ParticipantDisconnected, ConnectionStateChanged and allParticipantRoomEvents
+            // (src/helper/eventGroups.ts), plus RoomEvent.Moved (livekit-client 2.22.3 src/room/events.ts line 63), which follows the
+            // reasonless unwind of a room move (src/room/Room.ts lines 672-688).
+            const reasons = new Map([
+                [sdk.DisconnectReason.CLIENT_INITIATED, "left"], [sdk.DisconnectReason.PARTICIPANT_REMOVED, "removed"],
+                [sdk.DisconnectReason.ROOM_DELETED, "room_closed"], [sdk.DisconnectReason.ROOM_CLOSED, "room_closed"],
+            ]);
+            // Final as in livekit-agents 1.8.11 RoomIO, which ends on these and waits for its linked identity on every other reason
+            // (voice/room_io/types.py:17-21, DEFAULT_CLOSE_ON_DISCONNECT_REASONS; room_io.py:457-478).
+            const final = new Set([sdk.DisconnectReason.CLIENT_INITIATED, sdk.DisconnectReason.ROOM_DELETED, sdk.DisconnectReason.USER_REJECTED]);
+            const connected = (participant) => listener({ kind: "joined", identity: participant.identity });
+            // livekit-client 2.22.3 src/room/Room.ts lines 1951-1972 emit the server's reason; lines 1926-1932 turn UNKNOWN_REASON into
+            // none, and handleRestarting (lines 1784-1795) unwinds every remote participant with none before Reconnecting.
+            const disconnected = (participant, reason) => listener({ kind: "left", identity: participant.identity,
+                reason: reason === undefined ? "other" : reasons.get(reason) ?? "other", final: reason !== undefined && final.has(reason) });
+            const moved = () => listener({ kind: "moved" });
+            const changed = () => listener({ kind: "changed" });
+            const others = [
+                sdk.RoomEvent.ConnectionStateChanged, sdk.RoomEvent.RoomMetadataChanged, sdk.RoomEvent.ActiveSpeakersChanged,
+                sdk.RoomEvent.ConnectionQualityChanged, sdk.RoomEvent.ParticipantPermissionsChanged, sdk.RoomEvent.ParticipantMetadataChanged,
+                sdk.RoomEvent.ParticipantNameChanged, sdk.RoomEvent.ParticipantAttributesChanged, sdk.RoomEvent.TrackMuted,
+                sdk.RoomEvent.TrackUnmuted, sdk.RoomEvent.TrackPublished, sdk.RoomEvent.TrackUnpublished, sdk.RoomEvent.TrackStreamStateChanged,
+                sdk.RoomEvent.TrackSubscriptionFailed, sdk.RoomEvent.TrackSubscriptionPermissionChanged,
+                sdk.RoomEvent.TrackSubscriptionStatusChanged, sdk.RoomEvent.LocalTrackPublished, sdk.RoomEvent.LocalTrackUnpublished,
+            ];
+            room.on(sdk.RoomEvent.ParticipantConnected, connected);
+            room.on(sdk.RoomEvent.ParticipantDisconnected, disconnected);
+            room.on(sdk.RoomEvent.Moved, moved);
+            for (const event of others)
+                room.on(event, changed);
+            return () => {
+                room.off(sdk.RoomEvent.ParticipantConnected, connected);
+                room.off(sdk.RoomEvent.ParticipantDisconnected, disconnected);
+                room.off(sdk.RoomEvent.Moved, moved);
+                for (const event of others)
+                    room.off(event, changed);
+            };
+        },
+        // LiveKit subscribes a canSubscribe join to every remote audio track; the renderer plays them all
+        // (livekit/components-js RoomAudioRenderer over useTracks of the remote audio sources).
+        remoteAudioPublications() {
+            return [...room.remoteParticipants.keys()].flatMap(identity => this.audioPublications(identity));
+        },
         audioPublications(publisherIdentity) {
             const participant = room.remoteParticipants.get(publisherIdentity);
             if (!participant)
@@ -186,6 +292,7 @@ export function adaptNativeRoom(room, sdk) {
                     const sid = participant.sid, publicationSid = item.trackSid, bindingName = item.trackName;
                     const handle = Object.freeze({
                         get bindingName() { return item.trackName; },
+                        get fromAgent() { return sdk.ParticipantKind?.AGENT !== undefined && participant.kind === sdk.ParticipantKind.AGENT; },
                         get agentState() {
                             // Native attributes are untrusted UI observations. Match the
                             // exact original participant and publication incarnation; never
@@ -207,7 +314,9 @@ export function adaptNativeRoom(room, sdk) {
                             item.setSubscribed(enabled);
                         },
                         get playback() {
-                            const track = item.track;
+                            // livekit-client keeps the track after setSubscribed(false) until the server answers; isSubscribed (2.22.3
+                            // src/room/track/RemoteTrackPublication.ts line 100) is false at once, so what this session has released is not played or listed.
+                            const track = item.isSubscribed === false ? undefined : item.track;
                             if (!track)
                                 return undefined;
                             let value = playback.get(track);

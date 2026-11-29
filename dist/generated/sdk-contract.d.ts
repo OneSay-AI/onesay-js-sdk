@@ -98,7 +98,7 @@ export declare const REALTIME_CONTROL_ENVELOPE: {
 export declare const REALTIME_SERVER_EVENT_NAMES: readonly ["connection.welcome", "connection.resumed", "connection.resume_rejected", "connection.closing", "room.joined", "room.left", "participant.joined", "participant.left", "signal.opened", "audio.ack", "signal.ended", "signal.failed", "task.created", "task.started", "artifact.delta", "artifact.finalized", "task.completed", "task.failed", "task.cancelled", "pong", "error"];
 export declare const REALTIME_CLIENT_MESSAGE_NAMES: readonly ["room.join", "room.leave", "signal.open", "signal.end", "task.create", "task.cancel", "ping"];
 export declare const SDK_PACKAGE_NAME: "@onesay/sdk";
-export declare const SDK_PACKAGE_VERSION: "0.1.11";
+export declare const SDK_PACKAGE_VERSION: "0.1.12";
 export declare const SDK_PACKAGE_LICENSE: "Apache-2.0";
 export declare const SDK_ENVIRONMENTS: Record<"production" | "custom", {
     controlApi: string;
@@ -122,6 +122,38 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly method: "GET";
         readonly pagination: "bounded-summary";
         readonly path: "/me";
+    };
+    readonly getBillingBalance: {
+        readonly auth_required: true;
+        readonly grants: readonly ["billing.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "none";
+        readonly path: "/organizations/{organization_id}/billing/balance";
+    };
+    readonly listBillingProducts: {
+        readonly auth_required: true;
+        readonly grants: readonly ["billing.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "bounded-summary";
+        readonly path: "/organizations/{organization_id}/billing/products";
+    };
+    readonly listBillingOrders: {
+        readonly auth_required: true;
+        readonly grants: readonly ["billing.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "cursor";
+        readonly path: "/organizations/{organization_id}/billing/orders";
+    };
+    readonly listBillingDocuments: {
+        readonly auth_required: true;
+        readonly grants: readonly ["billing.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "cursor";
+        readonly path: "/organizations/{organization_id}/billing/documents";
     };
     readonly listProjects: {
         readonly auth_required: true;
@@ -330,6 +362,14 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly method: "GET";
         readonly pagination: "none";
         readonly path: "/usage/summary";
+    };
+    readonly listUsageEvents: {
+        readonly auth_required: true;
+        readonly grants: readonly ["usage.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "cursor";
+        readonly path: "/usage/events";
     };
     readonly createAppSession: {
         readonly auth_required: true;

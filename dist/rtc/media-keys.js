@@ -133,8 +133,8 @@ export function createMediaKeySchedule(options) {
                 return;
             poll = setInterval(() => {
                 refresh().catch(error => {
-                    // A denial ends issuance. A transient failure is tolerated only while
-                    // the keys already issued still cover the next poll.
+                    // A denial, or a transient failure once the issued keys no longer cover the next poll, is reported once through failed;
+                    // polling goes on and the installed keys stay (the session never closes on it).
                     if ((error instanceof OneSayError && !error.retryable) || now() + POLL_MS >= coveredUntil)
                         fail(error);
                 });

@@ -8,9 +8,8 @@ const key = value => {
 const settings = (input, operation = {}) => ({ ...copy(input), ...operation });
 const textBytes = value => { if (typeof value !== 'string') throw new TypeError('Example text must be a string.'); return new TextEncoder().encode(value); };
 
-// The Room, app session and Consent steps follow the JavaScript quickstart's "JavaScript + Realtime RTC" section
-// (docs/guides/JAVASCRIPT_QUICKSTART.md) and the Actions and inputs the console's voice call test confirms
-// (apps/developer-portal/src/cloud/voice-trial-workflow.ts). `flow` carries the package's public Consent client, the SDK's
+// The Room, app session and Consent steps follow the JavaScript quickstart's "JavaScript + Realtime RTC" section and the Actions
+// and inputs the console's voice call test confirms. `flow` carries the package's public Consent client, the SDK's
 // registry digest, the client's environment and its token provider; the Human decides every request.
 export function createRTCExample(client, observe = () => {}, observeState = () => {}, flow = null) {
   let session, microphone, dataPublication, pendingConsent, publishState = () => {};
@@ -159,8 +158,8 @@ export function createRTCExample(client, observe = () => {}, observeState = () =
       key(input.idempotencyKey);
       try { return await session.close(settings(input, operation)); }
       finally { publishState(); for (const detach of listeners) detach(); listeners.clear(); }
-      // SDK close stops local media first. A rejected/ambiguous revoke remains
-      // visible; the original session and key remain available for reconciliation.
+      // SDK close stops local media and disconnects; it sends no revoke. A failure
+      // remains visible and the original session stays available for another close.
     },
   });
 }

@@ -25,6 +25,8 @@ import { createDataTracks } from "./data-track.ts";
 import type { RTCDataTracks } from "./data-track-types.ts";
 import { createConnectionQuality, type RTCConnectionQuality } from "./quality.ts";
 import { createSessionStateObserver } from "./state-observer.ts";
+import { createRoomPresence, type RTCParticipantLeftReason, type RTCRoomPresence } from "./presence.ts";
+import { joinTokenSubscribes } from "./join-grant-view.ts";
 
 /** These are server observations for UX, never client authority. No native material is returned. */
 export type RTCConnection = Readonly<{
@@ -64,12 +66,29 @@ export interface RTCSession {
   /** Changes only (read connectionQuality for the initial value). At most 32
    * listeners; exceptions are isolated. Close removes all subscriptions. */
   onConnectionQualityChanged(listener: (quality: RTCConnectionQuality) => void): () => void;
+  /** Preview; may change before it is stable. Who is in the Room as this native session observes it: counts and this participant's
+   * join order only, never an identity, native id, permission or presence proof. Zero while closed. */
+  readonly presence: RTCRoomPresence;
+  /** Preview. Changes only (read presence for the initial value), delivered after the native call that caused them; at most 32
+   * listeners; exceptions are isolated; close releases them. */
+  onPresenceChanged(listener: (presence: RTCRoomPresence) => void): () => void;
+  /** Preview. Another participant left the Room, by its classified reason, observed while a listener is registered. A leave whose
+   * reason is CLIENT_INITIATED, ROOM_DELETED or USER_REJECTED is reported at once. Any other leave is reported, by its class, only if the
+   * same identity is still missing five seconds later. The participants this session's own full reconnect or a room move unwinds are not
+   * reported. At most 32 listeners; exceptions are isolated; close releases them. */
+  onParticipantLeft(listener: (reason: RTCParticipantLeftReason) => void): () => void;
   readonly audio: RTCAudioSession;
   readonly dataTracks: RTCDataTracks;
   readonly packets: RTCSessionPackets;
   readonly connection: RTCConnection;
-  readonly capabilities: Readonly<{ audio: boolean; dataPackets: boolean; dataTracks: boolean; e2ee: boolean }>;
-  /** Local disconnection happens first. The returned state may still be revoking. */
+  /** autoSubscribe: LiveKit subscribes this session to every member's audio by its join grant (a
+   * voice room member, an Agent conversation's caller), as in LiveKit's own clients; no setSubscriptions is needed. A view of the
+   * token only, never a permission. */
+  readonly capabilities: Readonly<{ audio: boolean; dataPackets: boolean; dataTracks: boolean; e2ee: boolean; autoSubscribe: boolean }>;
+  /** Hangs up: LiveKit's own disconnect, with no server request and no Consent (as in LiveKit's own clients). The server learns of it
+   * from LiveKit's participant_left and ends the connection when the participant has not reconnected within about a minute. Returns
+   * the last connection snapshot read, not refreshed (its state may still be active); options are accepted for compatibility and
+   * unused. To end another connection, use RTCClient.revoke. */
   close(options?: RTCMutationOptions): Promise<RTCConnection>;
   refresh(options?: RTCOperationOptions): Promise<RTCConnection>;
 }
@@ -246,14 +265,14 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
         const room = native;
         let state: RTCSessionState = "connected", snapshot = connection;
         let disconnecting: Promise<void> | undefined;
-        let detach = () => {}, disposeAudio = () => {}, disposePackets = () => {}, disposeData = () => {};
+        let detach = () => {}, disposeAudio = () => {}, disposePackets = () => {}, disposeData = () => {}, disposePresence = () => {};
         const closed = (): boolean => state === "closed";
         const quality = createConnectionQuality(room, () => state);
         const stateObserver = createSessionStateObserver(() => state);
         let keys: MediaKeySchedule | undefined;
         const disconnect = (): Promise<void> => {
           state = "closed";
-          keys?.dispose(); quality.dispose(); disposePackets(); disposeData(); disposeAudio(); detach();
+          keys?.dispose(); quality.dispose(); disposePresence(); disposePackets(); disposeData(); disposeAudio(); detach();
           disconnecting ??= room.disconnect().finally(() => encryption?.dispose()).catch(() => { throw new OneSayError("client_network_unavailable", "RTC local cleanup failed.", { retryable: true, type: "sdk.rtc_cleanup", resourceId: snapshot.connectionId }); });
           stateObserver.close();
           return disconnecting;
@@ -268,19 +287,22 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
         room.on("Disconnected", disconnected);
         detach = () => { room.off("Reconnecting", reconnecting); room.off("SignalReconnecting", reconnecting); room.off("Reconnected", reconnected); room.off("Disconnected", disconnected); };
         if (encryption) {
-          // Every read re-runs current server authority; a denial or a lapse in
-          // issued coverage closes the session instead of continuing unkeyed.
+          // Every read re-runs current server authority. A failed read, a denial or a lapse in issued
+          // coverage keeps the keys already installed and never closes the session, as LiveKit keeps its key ring: frames under a key
+          // this client lacks surface as LiveKit's EncryptionError, the Room stays connected and the next good read recovers. The
+          // server ends access by removing the participant (RoomService RemoveParticipant), not through this read; a request limit
+          // used up (429 rate_limited) therefore never ends a call.
           keys = createMediaKeySchedule({ connectionId: connection.connectionId, generation: connection.generation, installer: encryption,
             read: async () => {
               const keyScope = operation({ timeoutMs: 10000 });
               try { return (await request({ operationId: "getRTCMediaKeys", path: { connection_id: snapshot.connectionId } }, keyScope, "RTCMediaKeysResponse") as RTCMediaKeysResponse).data; }
               finally { keyScope.dispose(); }
             },
-            failed: () => { void disconnect().catch(() => {}); } });
+            failed: () => {} });
         }
         const schedule = keys;
         const refreshKeys = schedule === undefined ? undefined : (keyScope: ReturnType<typeof operation>) => keyScope.race(schedule.refresh());
-        const subscriptionContext = { room, connection: () => snapshot, closed, accepted: refreshKeys,
+        const subscriptionContext = { room, connection: () => snapshot, closed, accepted: refreshKeys, grant: joinTokenSubscribes(material.access_token),
           update: (input: Omit<ControlRequestInput, "environment">, updateScope: ReturnType<typeof operation>) => request(input, updateScope, "RTCSubscriptionAdmissionResponse") };
         let initialController: ReturnType<typeof createAudioSubscriptions> | undefined;
         if (initial) {
@@ -298,9 +320,11 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
         };
         if (schedule) await scope.race(schedule.refresh());
         checkJoin();
-        await scope.race(room.connect(url.toString(), material.access_token));
+        const autoSubscribe = joinTokenSubscribes(material.access_token); // the join grant's canSubscribe, a view only
+        // The native connect keeps livekit-client's own timeouts and retry; the OneSay deadline pauses.
+        await scope.native(room.connect(url.toString(), material.access_token));
         checkJoin();
-        if (schedule) { await scope.race(room.enableMediaEncryption()); schedule.start(); checkJoin(); }
+        if (schedule) { await scope.native(room.enableMediaEncryption()); schedule.start(); checkJoin(); }
         initialController?.reconcile();
         checkJoin();
         // Native SDK memory necessarily observes the token. No SDK store, public
@@ -311,8 +335,8 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
         // No local clock ends it: a call ends only when its money runs out, it is revoked, or someone hangs up.
         const capabilities = Object.freeze({ audio: data.capabilities.audio, dataPackets: data.capabilities.data_packets,
           // Only this session's selected mode is reported, never server discovery alone.
-          dataTracks: data.capabilities.data_tracks, e2ee: schedule !== undefined });
-        let closeKey: string | undefined, closing: Promise<RTCConnection> | undefined;
+          dataTracks: data.capabilities.data_tracks, e2ee: schedule !== undefined, autoSubscribe });
+        let closing: Promise<RTCConnection> | undefined;
         const publicationSlots = new Set<string>();
         const publicationContext = { room, connection: () => snapshot, closed, publicationSlots, beforePublish: refreshKeys,
           prepare: (input: Omit<ControlRequestInput, "environment">, scope: ReturnType<typeof operation>) => request(input, scope, "RTCPublicationAdmissionResponse"),
@@ -325,6 +349,8 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
           update: (input, scope) => request(input, scope, "RTCPacketPolicyResponse") });
         disposePackets = packets.dispose;
         disposeAudio = () => { subscriptions.dispose(); audio.dispose(); };
+        const presence = createRoomPresence({ runtime: room, closed });
+        disposePresence = presence.dispose;
         const audioAPI: RTCAudioSession = Object.freeze({
           publishMicrophone: audio.api.publishMicrophone,
           get subscriptionPolicy() { return subscriptions.api.subscriptionPolicy; },
@@ -337,6 +363,7 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
         const session: RTCSession = Object.freeze({
           get state() { return state; }, onStateChanged: stateObserver.subscribe, get connection() { return snapshot; }, capabilities, audio: audioAPI, packets: packets.api,
           get connectionQuality() { return quality.current; }, onConnectionQualityChanged: quality.subscribe,
+          get presence() { return presence.current; }, onPresenceChanged: presence.onPresenceChanged, onParticipantLeft: presence.onParticipantLeft,
           dataTracks: Object.freeze({ publish: dataTracks.publish, get subscriptionPolicy() { return subscriptions.api.subscriptionPolicy; },
             setSubscriptions: subscriptions.api.setSubscriptions, frames: subscriptions.frames }),
           async refresh(settings: RTCOperationOptions = {}) {
@@ -350,18 +377,13 @@ export function createRTCClient(options: RTCClientOptions): RTCClient {
               throw error;
             }
           },
-          close(settings: RTCMutationOptions = {}) {
+          close(_settings: RTCMutationOptions = {}) {
             if (closing) return closing;
-            // Always stop local media even if the revocation request later needs
-            // Consent, is rejected, or loses its response. Reuse its replay key.
-            const local = disconnect();
-            closing = (async () => {
-              await local;
-              closeKey ??= mutationKey(settings.idempotencyKey, settings.delegationId);
-              if (settings.idempotencyKey !== undefined && settings.idempotencyKey !== closeKey) throw invalid("Retry close with the original idempotency key.", snapshot.connectionId);
-              const next = await client.revoke(snapshot.connectionId, { ...settings, idempotencyKey: closeKey });
-              sameConnection(snapshot, next); snapshot = next; return snapshot;
-            })();
+            // Hanging up is LiveKit's own disconnect (livekit-client Room.disconnect), with no server authorization, as in LiveKit's own
+            // clients. The server learns of it from LiveKit's participant_left webhook, which settles usage and presence; it ends the
+            // connection when the participant has not reconnected within LiveKit's client reconnect window. No revoke and no
+            // confirmation request is made here; revoke() stays a separate operation.
+            closing = (async () => { await disconnect(); return snapshot; })();
             void closing.catch(() => { closing = undefined; });
             return closing;
           },

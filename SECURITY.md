@@ -4,7 +4,7 @@
 
 Report it privately to `security@onesay.com`. Please do not open a public issue.
 
-Include the SDK version, the browser or runtime, the steps to reproduce, and the impact. Do not send credentials or access tokens. We acknowledge receipt within 3 working days.
+Include the SDK version, the browser or runtime, the steps to reproduce, and the impact. Do not send credentials or access tokens. OneSay acknowledges receipt within 3 working days.
 
 ## Supported versions
 
@@ -23,7 +23,7 @@ During the preview, security fixes go to the latest published version only.
 
 ## Dependencies
 
-This SDK's realtime path uses `livekit-client` and the packages listed in `THIRD_PARTY_NOTICES.md`. `package.json` names the exact version of `livekit-client`, and `package-lock.json` records the tree we test. An application that installs this package resolves its own tree. If you find a problem that you believe lies in a dependency, report it to us as above; you may also report it to its maintainers.
+This SDK's realtime path uses `livekit-client` and the packages listed in `THIRD_PARTY_NOTICES.md`. `package.json` names the exact version of `livekit-client`, and `package-lock.json` records the tree this package is tested with. An application that installs this package resolves its own tree. If you find a problem that you believe lies in a dependency, report it to OneSay as above; you may also report it to its maintainers.
 
 ## Your responsibilities
 

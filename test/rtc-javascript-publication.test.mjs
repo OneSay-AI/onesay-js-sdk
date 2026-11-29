@@ -135,18 +135,20 @@ test('long business authority cannot rescue material that expires during capture
  finally{audio.dispose();Date.now=originalNow;}
 });
 
+// The runtime rejects with upstream MediaDeviceFailure.getFailure's reason ({ failure }); a denied permission
+// and a missing microphone (not retryable) have tests of their own.
 test('a microphone held by another capture is explicit resource_busy, other failures stay capture failures',async()=>{
  const c={...connection(),expiresAt:new Date(Date.now()+240000).toISOString()};
- const busy=Object.assign(new Error('device in use'),{name:'NotReadableError'});
+ const busy=Object.assign(new Error('device in use'),{failure:'DeviceInUse'});
  const cases=[
   [async()=>{throw busy},'resource_busy'],
-  [()=>{throw Object.assign(new Error('legacy'),{name:'TrackStartError'})},'resource_busy'],
-  [async()=>{throw Object.assign(new Error('denied'),{name:'NotAllowedError'})},'client_audio_capture_failed'],
+  [()=>{throw Object.assign(new Error('legacy'),{failure:'DeviceInUse'})},'resource_busy'],
+  [async()=>{throw Object.assign(new Error('unclassified'),{failure:'Other'})},'client_audio_capture_failed'],
   [()=>{throw Error('opaque')},'client_audio_capture_failed'],
  ];
  for(const [captureMicrophone,code] of cases){
   const audio=createAudioSession({...context(async()=>admission()),connection:()=>c,room:{captureMicrophone}});
-  try{await assert.rejects(audio.api.publishMicrophone({sourceId:id('src')}),e=>e.code===code&&e.retryable===true&&e.resourceId===id('pub')&&!/device in use|legacy|denied|opaque/.test(e.message));}
+  try{await assert.rejects(audio.api.publishMicrophone({sourceId:id('src')}),e=>e.code===code&&e.retryable===true&&e.resourceId===id('pub')&&!/device in use|legacy|unclassified|opaque/.test(e.message));}
   finally{audio.dispose();}
  }
 });

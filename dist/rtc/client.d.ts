@@ -7,6 +7,7 @@ import type { RTCAgents } from "./agent-types.ts";
 import type { RTCPackets, RTCSessionPackets } from "./packet-types.ts";
 import type { RTCDataTracks } from "./data-track-types.ts";
 import { type RTCConnectionQuality } from "./quality.ts";
+import { type RTCParticipantLeftReason, type RTCRoomPresence } from "./presence.ts";
 /** These are server observations for UX, never client authority. No native material is returned. */
 export type RTCConnection = Readonly<{
     connectionId: string;
@@ -54,17 +55,35 @@ export interface RTCSession {
     /** Changes only (read connectionQuality for the initial value). At most 32
      * listeners; exceptions are isolated. Close removes all subscriptions. */
     onConnectionQualityChanged(listener: (quality: RTCConnectionQuality) => void): () => void;
+    /** Preview; may change before it is stable. Who is in the Room as this native session observes it: counts and this participant's
+     * join order only, never an identity, native id, permission or presence proof. Zero while closed. */
+    readonly presence: RTCRoomPresence;
+    /** Preview. Changes only (read presence for the initial value), delivered after the native call that caused them; at most 32
+     * listeners; exceptions are isolated; close releases them. */
+    onPresenceChanged(listener: (presence: RTCRoomPresence) => void): () => void;
+    /** Preview. Another participant left the Room, by its classified reason, observed while a listener is registered. A leave whose
+     * reason is CLIENT_INITIATED, ROOM_DELETED or USER_REJECTED is reported at once. Any other leave is reported, by its class, only if the
+     * same identity is still missing five seconds later. The participants this session's own full reconnect or a room move unwinds are not
+     * reported. At most 32 listeners; exceptions are isolated; close releases them. */
+    onParticipantLeft(listener: (reason: RTCParticipantLeftReason) => void): () => void;
     readonly audio: RTCAudioSession;
     readonly dataTracks: RTCDataTracks;
     readonly packets: RTCSessionPackets;
     readonly connection: RTCConnection;
+    /** autoSubscribe: LiveKit subscribes this session to every member's audio by its join grant (a
+     * voice room member, an Agent conversation's caller), as in LiveKit's own clients; no setSubscriptions is needed. A view of the
+     * token only, never a permission. */
     readonly capabilities: Readonly<{
         audio: boolean;
         dataPackets: boolean;
         dataTracks: boolean;
         e2ee: boolean;
+        autoSubscribe: boolean;
     }>;
-    /** Local disconnection happens first. The returned state may still be revoking. */
+    /** Hangs up: LiveKit's own disconnect, with no server request and no Consent (as in LiveKit's own clients). The server learns of it
+     * from LiveKit's participant_left and ends the connection when the participant has not reconnected within about a minute. Returns
+     * the last connection snapshot read, not refreshed (its state may still be active); options are accepted for compatibility and
+     * unused. To end another connection, use RTCClient.revoke. */
     close(options?: RTCMutationOptions): Promise<RTCConnection>;
     refresh(options?: RTCOperationOptions): Promise<RTCConnection>;
 }

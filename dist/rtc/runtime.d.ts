@@ -15,6 +15,8 @@ export interface PlaybackHandle {
 export interface AudioPublicationHandle {
     readonly bindingName: string;
     readonly agentState: RTCSubscribedAgentStateValue;
+    /** The publisher's kind is LiveKit's AGENT, as the server issued it (never a name, an attribute or metadata). Absent or unread: not an Agent. */
+    readonly fromAgent?: boolean;
     readonly playback: PlaybackHandle | undefined;
     subscribe(enabled: boolean): void;
 }
@@ -63,6 +65,29 @@ export type RuntimeStreamReader<T> = {
     };
     iterate(signal: AbortSignal): AsyncIterator<T>;
 };
+/**
+ * A participant change the native Room reported. The identity is private to the runtime and the presence projection and never leaves
+ * the SDK; "changed" is any other event of the observed set, for the counts. A "left" event carries its public class and whether its
+ * reason is final (CLIENT_INITIATED, ROOM_DELETED, USER_REJECTED); any other leave may be followed by the same identity again.
+ */
+export type RuntimePresenceEvent = {
+    kind: "joined";
+    identity: string;
+} | {
+    kind: "left";
+    identity: string;
+    reason: "left" | "removed" | "room_closed" | "other";
+    final: boolean;
+} | {
+    kind: "moved";
+} | {
+    kind: "changed";
+};
+export type RuntimePresence = {
+    participants: number;
+    publishingAudio: number;
+    localJoinOrder: number | null;
+};
 export type RuntimeRPCRequest = {
     readonly sender: PacketParticipantHandle;
     readonly payload: string;
@@ -77,9 +102,18 @@ export interface RTCRuntime {
     enableMediaEncryption(): Promise<void>;
     on(event: RuntimeEvent, listener: () => void): void;
     off(event: RuntimeEvent, listener: () => void): void;
+    /** Rejects with `{ failure }`, the reason livekit-client's MediaDeviceFailure.getFailure gives (PermissionDenied, NotFound,
+     * DeviceInUse, Other); no native message or object. */
     captureMicrophone(deviceId?: string): Promise<MicrophoneHandle>;
     audioPublications(publisherIdentity: string): readonly AudioPublicationHandle[];
+    /** Every remote participant's audio publications: what a join token with canSubscribe plays. */
+    remoteAudioPublications(): readonly AudioPublicationHandle[];
     onAgentStateChanged(listener: () => void): () => void;
+    presence(): RuntimePresence;
+    /** True while the native Room is in its own full reconnect. */
+    reconnecting(): boolean;
+    presentIdentity(identity: string): boolean;
+    onPresenceEvent(listener: (event: RuntimePresenceEvent) => void): () => void;
     publishDataTrack(bindingName: string): Promise<LocalDataTrackHandle>;
     dataPublications(publisherIdentity: string): readonly DataPublicationHandle[];
     startAudio(): Promise<void>;

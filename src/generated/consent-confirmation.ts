@@ -388,8 +388,16 @@ function createConsentValueRules(model: ConsentWireValue, schema: ConsentWireVal
     const start = time(value.created_at), end = time(value.expires_at);
     if (compare(start, end) >= 0 || compare(end, [start[0] + model.limits.pending_max_ttl_seconds, start[1]]) > 0) invalid();
   };
+  // The server-bound parameters an Action declares ride as the optional closed member server_bound, present exactly when the Action
+  // declares them, with exactly the declared keys (the schema types them).
+  const serverBound = (value: ConsentWireValue, actionID: string): void => {
+    const declared: string[] = model.actions[actionID]?.server_bound_parameters ?? [];
+    if (Object.hasOwn(value, "server_bound") !== (declared.length > 0)) invalid();
+    if (declared.length && canonicalConsentJSON(Object.keys(value.server_bound).sort()) !== canonicalConsentJSON([...declared].sort())) invalid();
+  };
   const digestInput = (value: ConsentWireValue): ConsentWireValue => {
     binding(value, value.action.action_id, value.action.input);
+    serverBound(value, value.action.action_id);
     const normalized = { ...value, action: normalizeAction(value.action) };
     return normalized;
   };
@@ -406,13 +414,18 @@ function createConsentValueRules(model: ConsentWireValue, schema: ConsentWireVal
     if (name === "ConsentPresentation") {
       if (byteLength(value.wording_text) > model.limits.max_wording_utf8_bytes) invalid();
       normalizeAction(value.action);
+      serverBound(value, value.action.action_id);
     }
     if (name === "ConsentDigestInput") digestInput(value);
     if (name === "ConsentReceiptResource" || name === "ConsentRequestResource") { binding(value, value.action_id); lifetime(value); }
     if (name === "ConsentRequestResource") {
       if (value.presentation) {
         if (value.action_id !== value.presentation.action.action_id || byteLength(value.presentation.wording_text) > model.limits.max_wording_utf8_bytes) invalid();
-        const input = Object.fromEntries(Object.keys(schema.$defs.ConsentDigestInput.properties).filter(key => key === "version" || key === "action" || Object.hasOwn(value, key)).map(key => [key, key === "version" ? "1" : key === "action" ? value.presentation.action : value[key]]));
+        // The typed Action and its server-bound parameters are the presentation's (output only); every other field is the resource's.
+        const fromPresentation = (key: string): boolean => key === "action" || key === "server_bound";
+        const input = Object.fromEntries(Object.keys(schema.$defs.ConsentDigestInput.properties)
+          .filter(key => key === "version" || (fromPresentation(key) ? Object.hasOwn(value.presentation, key) : Object.hasOwn(value, key)))
+          .map(key => [key, key === "version" ? "1" : fromPresentation(key) ? value.presentation[key] : value[key]]));
         checks.push({ input: digestInput(input), expected: value.request_digest });
       }
       if (value.receipt) {

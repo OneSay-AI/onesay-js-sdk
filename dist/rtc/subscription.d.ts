@@ -11,6 +11,8 @@ type Context = {
     update(input: Omit<ControlRequestInput, "environment">, scope: ReturnType<typeof operation>): Promise<unknown>;
     /** Selected mode: install the issued receiver keys before native subscription. */
     accepted?(scope: ReturnType<typeof operation>): Promise<void>;
+    /** The join token carries canSubscribe, so LiveKit subscribes every remote audio at the join. */
+    grant?: boolean;
 };
 export declare function copySubscriptionIntent(input: RTCSetSubscriptionsOptions): RTCSetSubscriptionsOptions;
 /** Native track selection is convenience, not authority. The server must enforce

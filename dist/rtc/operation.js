@@ -18,9 +18,12 @@ export function mutationKey(value, delegationId) {
         throw invalid("An RTC mutation requires a valid idempotency key.");
     return key;
 }
-// Deadlines cover token lookup, HTTP response consumption, dynamic import and
-// native connect. Late promises stay observed; cancellation never creates a
-// second operation or implies durable server rollback.
+// Deadlines cover OneSay phases: token lookup, HTTP response consumption,
+// preparation waits and the dynamic import. Native phases (connect, media
+// encryption, microphone capture, publish, mute) run through native(): the
+// deadline pauses and livekit-client's own bounds apply, as in LiveKit's own
+// clients. Late promises stay observed;
+// cancellation never creates a second operation or implies durable server rollback.
 export function operation(options) {
     const timeout = options.timeoutMs ?? 15000;
     if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 60000)
@@ -30,7 +33,8 @@ export function operation(options) {
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted)
         abort();
-    const timer = setTimeout(abort, timeout);
+    let timer = setTimeout(abort, timeout);
+    let deadline = Date.now() + timeout, remaining = timeout, paused = 0, disposed = false;
     const stopped = new Promise((_, reject) => {
         const rejectAbort = () => reject(new OneSayError("client_network_unavailable", "RTC operation was cancelled or reached its deadline.", {
             retryable: false, type: "sdk.rtc_cancelled",
@@ -48,6 +52,21 @@ export function operation(options) {
         check() { if (controller.signal.aborted)
             throw new OneSayError("client_network_unavailable", "RTC operation was cancelled or reached its deadline.", { retryable: false, type: "sdk.rtc_cancelled" }); },
         race(promise) { return Promise.race([promise, stopped]); },
-        dispose() { clearTimeout(timer); options.signal?.removeEventListener("abort", abort); },
+        // A native phase: the OneSay deadline pauses (its remaining time is kept) and only cancellation ends the wait early.
+        native(promise) {
+            if (paused++ === 0 && timer !== undefined) {
+                clearTimeout(timer);
+                timer = undefined;
+                remaining = Math.max(0, deadline - Date.now());
+            }
+            return Promise.race([promise, stopped]).finally(() => {
+                if (--paused === 0 && !disposed && !controller.signal.aborted) {
+                    deadline = Date.now() + remaining;
+                    timer = setTimeout(abort, remaining);
+                }
+            });
+        },
+        dispose() { disposed = true; if (timer !== undefined)
+            clearTimeout(timer); timer = undefined; options.signal?.removeEventListener("abort", abort); },
     };
 }

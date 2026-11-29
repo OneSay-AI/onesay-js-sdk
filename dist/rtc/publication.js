@@ -19,13 +19,20 @@ export function validatePublicationAdmission(data, connection, sourceId, profile
 const safeError = (error, resourceId) => error instanceof OneSayError
     ? new OneSayError(error.code, error.message, { retryable: error.retryable, type: error.type, status: error.status, requestId: error.requestId, resourceId: resourceId ?? error.resourceId })
     : new OneSayError("client_network_unavailable", "RTC audio operation failed.", { retryable: true, type: "sdk.rtc_audio", resourceId });
-// Browsers report a microphone another capture holds as NotReadableError
-// (TrackStartError in older Chrome): explicit resource_busy, never preemption.
+// Capture failures arrive classified by livekit-client's own MediaDeviceFailure.getFailure (native-room.ts, captureMicrophone): only
+// the reason crosses, never the native message. A denied permission or a missing microphone is not retryable (retrying changes
+// neither) and has its own code; a microphone another capture holds is explicit resource_busy, never preemption.
 const captureFailure = (error, resourceId) => {
-    const name = typeof error === "object" && error !== null ? error.name : undefined;
-    return name === "NotReadableError" || name === "TrackStartError"
-        ? new OneSayError("resource_busy", "Microphone is held by another capture.", { retryable: true, resourceId })
-        : new OneSayError("client_audio_capture_failed", "Microphone capture could not start.", { retryable: true, resourceId });
+    switch (typeof error === "object" && error !== null ? error.failure : undefined) {
+        case "PermissionDenied":
+            return new OneSayError("client_permission_denied", "Microphone permission was denied.", { retryable: false, resourceId });
+        case "NotFound":
+            return new OneSayError("client_device_not_found", "No microphone was found.", { retryable: false, resourceId });
+        case "DeviceInUse":
+            return new OneSayError("resource_busy", "Microphone is held by another capture.", { retryable: true, resourceId });
+        default:
+            return new OneSayError("client_audio_capture_failed", "Microphone capture could not start.", { retryable: true, resourceId });
+    }
 };
 /** Internal SDK composition; native objects never appear on the public surface. */
 export function createAudioSession(context) {
@@ -101,7 +108,9 @@ export function createAudioSession(context) {
                         catch (error) {
                             throw captureFailure(error, snapshot.publicationId);
                         }
-                        track = await scope.race(capturing.then(captured => {
+                        // Capture (a permission prompt waits for the user) and the native publish are native phases with
+                        // livekit-client's own bounds; the OneSay deadline pauses meanwhile.
+                        track = await scope.native(capturing.then(captured => {
                             if (scope.signal.aborted || terminal || disposed || context.closed() || Date.now() >= expires) {
                                 captured.stop();
                                 check();
@@ -121,7 +130,7 @@ export function createAudioSession(context) {
                             }
                             return published;
                         });
-                        await scope.race(publishing);
+                        await scope.native(publishing);
                         check();
                         handle = "";
                         data.binding_material.bind_handle = "";
@@ -145,7 +154,7 @@ export function createAudioSession(context) {
                                     current.check();
                                     if (state === "stopped" || disposed || context.closed())
                                         throw invalid("RTC audio is stopped.", snapshot?.publicationId);
-                                    await current.race(muted ? captured.mute() : captured.unmute());
+                                    await current.native(muted ? captured.mute() : captured.unmute());
                                     current.check();
                                     if (terminal)
                                         throw invalid("RTC audio stopped during the operation.", snapshot?.publicationId);

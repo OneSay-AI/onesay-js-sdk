@@ -4,7 +4,7 @@
 
 本指南把浏览器连接到房间，发布麦克风，启动AI Agent并播放它的声音。
 
-**当前状态。** 下面的代码按顺序展示这些调用。它还没有按原样在发布后的包上运行过，请把它看作一次通话的大致结构，而不是经过测试的示例。
+**当前状态。** 下面的代码按顺序展示这些调用。它还没有按原样运行过，请把它看作一次通话的大致结构，而不是经过测试的示例。同样的调用用这个版本在Chrome中做过本地测试（见发布说明）。
 
 ## 准备工作
 
@@ -59,22 +59,13 @@ const agent = await client.rtc.agents.create({
 
 ## 4. 播放Agent的声音
 
-从Agent的`playback`读取它的输出音轨，并订阅。第一次订阅前`expectedPolicyVersion`为`0`，之后使用上一次调用返回的`policyVersion`：
+打开声音；如果浏览器有要求，请在用户手势中直接调用：
 
 ```ts
-const current = await client.rtc.agents.get(roomId, agent.agentExecutionId);
-const output = current.playback?.facts.outputPublicationId;
-
-if (output) {
-  await session.audio.setSubscriptions({
-    publicationIds: [output],
-    expectedPolicyVersion,
-    idempotencyKey: subscriptionKey,
-  });
-}
+await session.audio.enablePlayback();
 ```
 
-如果浏览器有要求，请在用户手势中直接调用`session.audio.enablePlayback()`。`playback`可能为null，表示暂时未知，请再次读取，直到它出现。
+`session.capabilities.autoSubscribe`为`true`时，LiveKit会把Agent的声音送到你的连接，由SDK播放：不需要等待Agent，也不需要选择它的声音。`autoSubscribe`为`false`时，页面听不到Agent：目前，对在房间里启动的Agent调用`setSubscriptions`会被拒绝。请用`client.rtc.agents.get`读取Agent，最多每2秒一次。
 
 ## 5. 停止和关闭
 
@@ -83,15 +74,18 @@ await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: a
 await session.close();
 ```
 
-通话期间读取Agent状态请不要比约每10秒一次更频繁，或者改用事件：频繁读取时曾观察到通话提前结束。创建和停止要使用不同的Key。停止请求被接受，不表示Agent已经停止：请从`agents.get`读取`observedState`和`effectiveStoppedAt`。本地`closed`也不表示服务器已经撤销连接。
+所有Control API请求（包括读取Agent）共用每个用户的同一个请求上限；超出上限的那次请求会以`429 rate_limited`被拒绝，稍后可以重试。上限因环境而异。创建和停止要使用不同的Key。停止请求被接受，不表示Agent已经停止：请从`agents.get`读取`observedState`和`effectiveStoppedAt`。`close()`只断开你的连接：本地`closed`不表示服务器已经撤销连接。
 
 ## 常见问题
 
 | 现象 | 含义 |
 | --- | --- |
 | 要求用户同意的错误 | 完成用户同意确认，然后重试 |
-| 可重试的`client_network_unavailable`，带`resourceId` | 加入被拒绝。新的连接要使用新的Key，并撤销之前的准入或让它过期 |
+| `connect`返回`grant_missing`（403）或`room_closed`（409） | 服务器拒绝了加入，或者房间已经不存在。不要重试，请先重新申请授权 |
+| `connect`返回可重试的`client_network_unavailable`，带`resourceId` | 连不上网络或服务器。新的连接要使用新的Key，并撤销之前的准入或让它过期 |
+| `publishMicrophone`返回`client_permission_denied`或`client_device_not_found` | 麦克风被拒绝，或者没有麦克风。在用户改变这一点之前不要重试 |
 | `publishMicrophone`返回可重试的`resource_busy` | 麦克风被其他采集占用。SDK不会抢占它 |
+| `publishMicrophone`返回可重试的`client_audio_capture_failed` | 由于其他原因无法开始采集，例如`deviceId`指定的麦克风已经不在了 |
 
 ## 下一步
 

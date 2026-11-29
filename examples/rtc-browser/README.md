@@ -43,11 +43,11 @@ There is no list of app sessions to pick from, so create the Room and the app se
 3. The app session: Action `app.session.create` with `{"application_id":"YOUR_APPLICATION_ID","device_id":null,"environment_id":"YOUR_ENVIRONMENT_ID","expected_requirement_revision":null,"expected_report_revision":null,"ttl_seconds":900}`, then `createAppSession` with that input as `body`. The page adds the SDK's `registry_digest` to both when the input omits it. The result names `appSessionId`.
 4. The connection: Action `rtc.connection.create` with `{"room_id":"YOUR_ROOM_ID","app_session_id":"YOUR_APP_SESSION_ID"}`, then `connect` (below). It returns `connectionId` and `generation`.
 5. The microphone: Action `rtc.publication.create` with `{"room_id":"YOUR_ROOM_ID","app_session_id":"YOUR_APP_SESSION_ID","connection_id":"YOUR_CONNECTION_ID","connection_generation":1,"source_id":"YOUR_AUTHORIZED_MICROPHONE_SOURCE_ID","profile":"audio.rtc.v1","media_direction":"input"}` (the `generation` that `connect` returned), then `publishMicrophone` (below).
-6. Listening: Action `rtc.subscription.update` with `room_id`, `app_session_id`, `connection_id`, `connection_generation`, `expected_policy_version` and `publication_ids`, then `subscriptions` with the same publication IDs and version.
+6. Listening: where `session.capabilities.autoSubscribe` is `true`, `enablePlayback` is enough and this step only chooses among the people. Otherwise: Action `rtc.subscription.update` with `room_id`, `app_session_id`, `connection_id`, `connection_generation`, `expected_policy_version` and `publication_ids`, then `subscriptions` with the same publication IDs and version.
 
 A failed or unanswered step keeps its Consent request; prepare a new one only for a new input.
 
-Connect with an explicit initial receive set (empty means deny all), then click `publishMicrophone` if capture is desired:
+Connect with an explicit initial receive set (empty receives nobody, except an Agent where `session.capabilities.autoSubscribe` is `true`), then click `publishMicrophone` if capture is desired:
 
 ```json
 {"roomId":"YOUR_ROOM_ID","appSessionId":"YOUR_APP_SESSION_ID","idempotencyKey":"YOUR_CONNECT_KEY","initialSubscriptions":{"publicationIds":[],"expectedPolicyVersion":0,"idempotencyKey":"YOUR_INITIAL_SUBSCRIPTION_KEY"}}
@@ -57,7 +57,7 @@ Connect with an explicit initial receive set (empty means deny all), then click 
 {"sourceId":"YOUR_AUTHORIZED_MICROPHONE_SOURCE_ID","idempotencyKey":"YOUR_PUBLISH_KEY"}
 ```
 
-The separate local connection state display reads the original public SDK session state and follows `onStateChanged`; it does not overwrite operation receipts. Wait for `connected` after signaling recovery before a new explicit operation. Recovery clears old receive bindings. If the original subscription intent and material have not expired, replay the original `subscriptions` options with their original expected version and mutation key to request fresh server validation; this does not extend the original expiry or create a new policy. Then enable playback explicitly. Closed sessions require the normal authorized connection workflow. The display is UI information, not authorization or proof of effective revoke.
+The separate local connection state display reads the original public SDK session state and follows `onStateChanged`; it does not overwrite operation receipts. Wait for `connected` after signaling recovery before a new explicit operation. A reconnect keeps the accepted receive set; no request is needed. If a selected publication stays silent after a full reconnect, use `subscriptions` again with the version the page last returned and a new key, which needs a new confirmation. Closed sessions require the normal authorized connection workflow. The display is UI information, not authorization or proof of effective revoke.
 
 Use `mute`, `unmute` and `enablePlayback` with `{}`. Playback is called directly from the button gesture. Use `subscriptions` to replace the entire desired receive set, retaining the server-returned policy version:
 
@@ -65,7 +65,7 @@ Use `mute`, `unmute` and `enablePlayback` with `{}`. Playback is called directly
 {"publicationIds":["YOUR_SELECTED_PUBLICATION_ID"],"expectedPolicyVersion":1,"idempotencyKey":"YOUR_SUBSCRIPTION_UPDATE_KEY"}
 ```
 
-Both audio and data-track reception share this complete policy. `endMicrophone` and `endData` use `{"idempotencyKey":"YOUR_END_KEY"}`. `close` uses a separate retained close key and always asks the SDK to stop local media first. If revoke needs Consent or its response is lost, local closure does not prove server revoke. Re-enter a valid short-lived credential before explicit reconciliation. Closing an RTC session does not request stop for an independent Agent execution.
+Both audio and data-track reception share this complete policy. `endMicrophone` and `endData` use `{"idempotencyKey":"YOUR_END_KEY"}`. `close` takes `{"idempotencyKey":"YOUR_CLOSE_KEY"}`, which this page asks for and the SDK no longer uses: it stops local media and disconnects, sends no revoke request and asks for no confirmation. Local closure does not prove a server revoke; an application that needs one calls `client.rtc.revoke`. Closing an RTC session does not request stop for an independent Agent execution.
 
 `packetPolicy` accepts the existing complete `RTCSessionPacketPolicyOptions`: `expectedPolicyVersion`, distinct `idempotencyKey`, explicit `sendTopics`, `receiveTopics`, `sendToParticipantIds`, `receiveFromParticipantIds`, `reliableMaxWireBytes`, `lossyMaxWireBytes`, `packetsPerSecond`, `packetBurst`, `bytesPerSecond`, `byteBurst`, and optional complete `streams`/`rpc` limits. Copy the explicit policy approved for your application; omitting streams or RPC disables that mode. Peer IDs and topics do not grant authority. A returned policy is accepted intent, not proof of effective installation.
 

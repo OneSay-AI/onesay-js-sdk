@@ -2,6 +2,36 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.12 (preview)
+
+### Changed
+
+- **Node.js 22.12 or later.** The package asks for Node.js 22.12 or later (`engines`), down from 24: it loads through `require` there too,
+  and Task Voice and RTC use the global `WebSocket` that Node.js 22 provides. I test with Node.js 24.
+- **A call receives what LiveKit delivers.** Where the connection's access token lets LiveKit subscribe it, `connect` uses LiveKit's own connect settings, and `session.audio.enablePlayback()` plays what it subscribed, the Agent's voice too, with no `setSubscriptions`. v0.1.11 received only what `setSubscriptions` selected. Every other connection still does.
+- **`setSubscriptions` chooses among the other participants.** On such a connection you receive everyone until your first accepted call; from then on, of the other participants, only those you named, and an empty list stops all of them. There, an Agent's audio is not affected by it. Without `autoSubscribe` you receive an Agent only if its publication is accepted in the set, and today that of an Agent started in the Room is refused (`resource_state_invalid`). `session.dataTracks.setSubscriptions` is the same call, so a set that names only data tracks ends all people's audio. A call that is refused changes nothing there; in 0.1.11 a refused replacement had already ended reception.
+- **Repeating a call.** Pass your own `idempotencyKey`. If an answer is lost, repeat the call at once with the same key and the same `expectedPolicyVersion`: the repeat is answered for about 45 seconds (60 for an empty list). After that, call with a new `idempotencyKey` and the version `subscriptionPolicy` shows and, if that is refused with `resource_state_invalid`, with another new key and that version plus one; a call with another version needs a new confirmation. If an answer arrives and cannot be used on this device (a wrong clock, or the call was aborted or reached its deadline as the answer came), the call fails and everyone you did not name is ended all the same; with a wrong clock, correct the clock before you call again. An answer that is not valid, today also the one for a connection whose record has passed, is treated as lost and ends nobody. If the media keys cannot be read, the call fails and the previous choice stays. `subscriptionPolicy` shows what was accepted, which in these cases is not what plays. `session.close()` ends all reception.
+- **An `enablePlayback()` that fails** (the browser refuses it, or its deadline passes) ends no subscription where `autoSubscribe` is `true`: call it again from a click. Elsewhere it still ends the selection.
+- **`session.close()` is LiveKit's own disconnect.** It sends no revoke request and asks for no confirmation; it returns the last connection snapshot read, and ignores the options passed to it. The connection is ended when you have not reconnected within about a minute. v0.1.10 and v0.1.11 disconnect and then revoke: an application that relies on the revoke calls `client.rtc.revoke` itself.
+- **A refused join says so.** `connect` answers `grant_missing` (403) or `room_closed` (409), neither retryable, when the server refused the join; `client_network_unavailable` stays for what a later attempt can pass (the network or the server out of reach, a timeout, a server that shuts down), and for a call that was cancelled or ran out of time, which is not retryable.
+- **Microphone failures have their own codes.** `publishMicrophone` answers `client_permission_denied` when the person or the browser refused the microphone and `client_device_not_found` when there is none, neither retryable; `resource_busy` (retryable) when another capture holds it. Every other failure is `client_audio_capture_failed` (retryable), as before: also a microphone chosen with `deviceId` that is gone.
+- **Connecting and publishing keep `livekit-client`'s own timeouts and retry**, in place of the SDK's shorter ones. `timeoutMs` pauses while the browser connects, asks for the microphone, captures or publishes, so `connect` and `publishMicrophone` can take longer than it.
+- **End-to-end encryption: a failed read of the media keys no longer closes the call**, nor does a denial, or keys that no longer cover the present. The keys already installed stay, and the next good read recovers; until then, frames under a key this side does not have are not heard. Access ends when OneSay removes the participant. In 0.1.11 such a read closed the call: an application that relied on that calls `session.close()` itself.
+- **A connection that ends more than 1,200 seconds after it was created is read.** v0.1.11 rejected such an answer. No call longer than that was made with this release.
+- **`session.audio.agentStates` also lists the Agent that LiveKit subscribed**, with an empty `publicationId` and `sourceId` and generation 0. A publication you selected keeps its own ids. Code that looks up an entry by `publicationId` must expect the empty one.
+- **`initialSubscriptions`, where `autoSubscribe` is `true`,** chooses among the people as `setSubscriptions` does: an empty list no longer silences an Agent.
+- **What changes in the public surface.** No public function or type of 0.1.11 is removed or renamed. Code of yours that builds an `RTCSession` itself, such as a mock in a test, has to add the new members to type-check. Added: the types `RTCRoomPresence` and `RTCParticipantLeftReason`, `presence`, `onPresenceChanged` and `onParticipantLeft` of the session, and `capabilities.autoSubscribe`. The behaviour of `setSubscriptions`, `enablePlayback`, `close` and `agentStates` changes as written above.
+- **No protocol change.** 0.1.12 follows the same contract revision as 0.1.11, so 0.1.11 keeps working with the current service. `livekit-client` is the version 0.1.11 shipped. The operation table gains `getBillingBalance`, `listBillingDocuments`, `listBillingOrders`, `listBillingProducts` and `listUsageEvents`, and the error and grant lists gain names of the current contract; none of these operations was called with this release.
+
+### Added
+
+- **Hearing everyone at the join.** `session.capabilities.autoSubscribe` is `true` when the connection's access token lets LiveKit subscribe it to every other member's audio: for a member of a voice room where OneSay has turned this on, and for the caller of an AI Agent. Such a connection uses LiveKit's own connect settings, and needs no `setSubscriptions` call. It is read from the token only; the server decides what is delivered. Every other connection reports `false`, and what it receives is unchanged.
+- **Room presence (preview; it may change before it is stable).** `session.presence` gives the number of participants in the Room, how many publish a microphone and this participant's place by join time; `session.onPresenceChanged` reports changes and `session.onParticipantLeft` reports that another participant left, with a reason (`left`, `removed`, `room_closed` or `other`). They come from LiveKit's own events, carry no identity or native id, and are never permission. Only a final leave (the participant left, the Room was deleted, or the participant was rejected) is reported at once; any other leave is reported only if the same identity is still missing five seconds later, so a participant that reconnects or is moved to another server is not reported. When this session itself reconnects or the Room moves, the participants that disappear briefly are not reported either.
+
+### Known issues
+
+- As in 0.1.11. A `mute()` or `unmute()` that fails ends the microphone's publication, as it did in 0.1.11: publish it again.
+
 ## 0.1.11 (preview)
 
 ### Changed
@@ -109,7 +139,7 @@ This is the first JavaScript release after 0.1.2: 0.1.3 and 0.1.4 were not relea
 ### Changed
 
 - **Update to this version.** It follows the current contract revision of OneSay's service.
-- **Known issues** are updated to our tests on the current service.
+- **Known issues** are updated to the tests on the current service.
 
 ### Added
 
@@ -119,7 +149,7 @@ This is the first JavaScript release after 0.1.2: 0.1.3 and 0.1.4 were not relea
 
 - **Renewal errors still occur.** A long call's authority is renewed while it runs. On the current service, renewal errors occurred in two of the seven calls above and none of them ended a call; on the previous service, late renewals ended four of seven long calls early. Handle a call that ends early, for example by offering to start a new one.
 - **Reading an Agent's state during a call.** On the previous service, calls that read the Agent's state about every 0.65 seconds both ended early. On the current service, six calls that read it about every 10 seconds reached their planned end. During a call, read an Agent's state no more often than about every 10 seconds, or rely on the events.
-- **Call length.** A call cannot outlast the device's current authorization, which lasts 900 seconds and is not yet renewed during a call. An Agent asked for longer than the time left is cut to it: in our tests, 840 seconds asked gave between 797 and 826.
+- **Call length.** A call cannot outlast the device's current authorization, which lasts 900 seconds and is not yet renewed during a call. An Agent asked for longer than the time left is cut to it: in tests, 840 seconds asked gave between 797 and 826.
 
 ## 0.1.0 (preview)
 
@@ -139,6 +169,6 @@ The first version. APIs may change during 0.x.
 - Use the URLs OneSay gives you: `setCustomEndpoints`, with `environment: "custom"`. Production is not offered yet.
 - This package's own tests run on Node.js 24. It has not been run in a browser as published.
 - The package is not on npm.
-- **Calls can end early when a renewal is late.** A long call's authority is renewed while it runs; when a renewal is late, the call ends before its planned end. On the previous version of our service this happened in four of seven long calls, after 166 to 460 seconds, including calls that read the Agent's state only about every 10 seconds. The one long call on the current version did not end early, but one call does not show the issue is gone. Handle a call that ends early, for example by offering to start a new one.
-- **Frequent reads during a call may end it early.** Reading an Agent's state many times a second during a call made early ends more likely in our tests: reading about every 0.65 seconds, neither of two calls reached its planned end; about every 10 seconds, one of three; with no reads, three of four, the fourth ending 7 seconds after the Agent started for a reason we have not found. These are small samples. During a call, avoid reading an Agent's state; rely on the events.
-- **Call length.** A call cannot outlast the device's current authorization, which lasts 900 seconds, and it is not yet renewed during a call. An Agent asked for longer than the time left is cut to it: in our test, 840 seconds asked gave 826.
+- **Calls can end early when a renewal is late.** A long call's authority is renewed while it runs; when a renewal is late, the call ends before its planned end. On the previous version of the service this happened in four of seven long calls, after 166 to 460 seconds, including calls that read the Agent's state only about every 10 seconds. The one long call on the current version did not end early, but one call does not show the issue is gone. Handle a call that ends early, for example by offering to start a new one.
+- **Frequent reads during a call may end it early.** Reading an Agent's state many times a second during a call made early ends more likely in tests: reading about every 0.65 seconds, neither of two calls reached its planned end; about every 10 seconds, one of three; with no reads, three of four, the fourth ending 7 seconds after the Agent started for a reason that was not found. These are small samples. During a call, avoid reading an Agent's state; rely on the events.
+- **Call length.** A call cannot outlast the device's current authorization, which lasts 900 seconds, and it is not yet renewed during a call. An Agent asked for longer than the time left is cut to it: in a test, 840 seconds asked gave 826.
