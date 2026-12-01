@@ -4,13 +4,13 @@
 
 This guide connects a browser to a room, publishes the microphone, starts an AI Agent and plays its voice.
 
-**Where this stands.** This snippet shows the calls in order. It has not been run as written, so read it as the shape of a call, not as a tested sample. The same calls were run with this release in Chrome, in a local test (see the release notes).
+**Where this stands.** This snippet shows the calls in order. It has not been run as written in a browser with this release, so read it as the shape of a call, not as a tested sample.
 
 ## What you need
 
 - A OneSay account and project with an Agent allowance, and the Control API and Realtime URLs OneSay gives you.
 - The signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service, never an API key (see the [README](../README.md#quick-start)). A browser must never hold a platform secret. Signing in from your own page is not offered yet: ask OneSay about it with your account.
-- A Room, an AppSession and a Source for the microphone, created through the Console or the API.
+- A Room, an AppSession (created with `registry_digest: contractProtocolIdentity(2)` for protocol 2 microphone admission at connect) and a Source for the microphone, created through the Console or the API.
 
 ## 1. Create the client
 
@@ -21,6 +21,7 @@ setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl })
 
 const client = new OneSayClient({
   environment: "custom",
+  contractProtocol: 2,
   tokenProvider: async () => fetchTokenFromYourServer(),
 });
 ```
@@ -33,23 +34,28 @@ Both URLs end in `/v1`, as OneSay gives them (see the [README](../README.md#quic
 const session = await client.rtc.connect({
   roomId,
   appSessionId,
+  microphoneSourceId: sourceId,
   idempotencyKey: connectionRequestKey,
   timeoutMs: 15000,
 });
 
-const microphone = await session.audio.publishMicrophone({ sourceId });
+const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-`publishMicrophone` first asks for current publication authority, and then uses the browser's microphone.
+With `contractProtocol: 2` and `microphoneSourceId`, connection admission covers the microphone at join and returns its ID on `session.microphonePublicationId`. If `connect` answers that Consent is required for protocol 2 `rtc.connection.create` with `microphone_source_id`, confirm it using `createProtocolConsentRequest` and `decideProtocolConsentRequest` with `contractProtocol: 2`, then retry with the same key. `publishLocalMicrophone()` then captures and publishes the browser microphone directly with no extra server call. (For protocol 1 AppSessions, omit `contractProtocol` and `microphoneSourceId` and use deprecated `session.audio.publishMicrophone({ sourceId })`.)
 
 ## 3. Start the Agent
 
 ```ts
+if (!session.microphonePublicationId) {
+  throw new Error("Connection admission did not return a microphonePublicationId.");
+}
+
 const agent = await client.rtc.agents.create({
   roomId,
   appSessionId,
   mode: "realtime",
-  publicationIds: [microphone.publication.publicationId],
+  publicationIds: [session.microphonePublicationId],
   maxDurationSeconds: 120,
   idempotencyKey: agentCreateKey,
 });
@@ -70,6 +76,7 @@ With `session.capabilities.autoSubscribe` `true`, LiveKit delivers the Agent's v
 ## 5. Stop and close
 
 ```ts
+await microphone.stop();
 await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: agentStopKey });
 await session.close();
 ```
@@ -83,9 +90,9 @@ Every Control API request, reads of the Agent included, counts toward one reques
 | A Consent-required error | Complete the Consent confirmation, then retry |
 | `grant_missing` (403) or `room_closed` (409) from `connect` | The server refused the join, or the Room no longer exists. Do not retry: ask for authorization again first |
 | Retryable `client_network_unavailable` from `connect`, with `resourceId` | The network or the server could not be reached. Use a new key for a new connect, and revoke or let expire the previous admission |
-| `client_permission_denied` or `client_device_not_found` from `publishMicrophone` | The microphone was refused, or there is none. Do not retry before the person has changed that |
-| Retryable `resource_busy` from `publishMicrophone` | Another capture holds the microphone. The SDK never takes it over |
-| Retryable `client_audio_capture_failed` from `publishMicrophone` | The capture could not start for another reason, for example the microphone named by `deviceId` is gone |
+| `client_permission_denied` or `client_device_not_found` from `publishLocalMicrophone` | The microphone was refused, or there is none. Do not retry before the person has changed that |
+| Retryable `resource_busy` from `publishLocalMicrophone` | Another capture holds the microphone. The SDK never takes it over |
+| Retryable `client_audio_capture_failed` from `publishLocalMicrophone` | The capture could not start for another reason, for example the microphone named by `deviceId` is gone |
 
 ## Next
 

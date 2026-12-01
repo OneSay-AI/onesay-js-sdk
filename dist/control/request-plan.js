@@ -4,6 +4,7 @@ import { OneSayError } from "../errors/onesay-error.js";
 import { requireDelegationSelection } from "../delegation/selection.js";
 import { DELEGATION_EXECUTION_SELECTION } from "../generated/delegation-execution.js";
 import { isValidHTTPIdempotencyKey } from "../generated/http-idempotency.js";
+import { CONTRACT_PROTOCOL_DECLARATION_OPERATIONS, CONTRACT_PROTOCOL_HEADER, resolveContractProtocolDeclaration, } from "./contract-protocol.js";
 function buildUrl(input, pathTemplate) {
     const path = pathTemplate.replaceAll(/\{([^}]+)\}/g, (_, key) => {
         const value = input.path?.[key];
@@ -24,7 +25,11 @@ async function buildPlan(input, authorization) {
     if (operation.idempotency === "required" && !isValidHTTPIdempotencyKey(input.idempotencyKey)) {
         throw new OneSayError("message_invalid", `${input.operationId} requires an idempotency key.`, { retryable: false });
     }
+    const declaration = resolveContractProtocolDeclaration(input);
     const headers = { accept: "application/json" };
+    if (declaration !== null && CONTRACT_PROTOCOL_DECLARATION_OPERATIONS.has(input.operationId)) {
+        headers[CONTRACT_PROTOCOL_HEADER] = declaration.registryDigest;
+    }
     if (Object.hasOwn(input, "delegationId"))
         headers[DELEGATION_EXECUTION_SELECTION.rest.header] = requireDelegationSelection("rest", input.operationId, input.delegationId);
     if (authorization !== undefined)

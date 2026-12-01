@@ -9,6 +9,8 @@ export * from "./auth/token-provider.js";
 export * from "./audio/pcm16.js";
 export * from "./audio/streaming-pcm16.js";
 export * from "./audio/audio-signal-backlog.js";
+export * from "./control/contract-protocol.js";
+export * from "./control/consent-protocol.js";
 export * from "./control/request-plan.js";
 export * from "./control/client.js";
 export * from "./onesay-client.js";

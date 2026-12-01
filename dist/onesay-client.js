@@ -10,7 +10,11 @@ export class OneSayClient {
     constructor(options) {
         const auth = createBrowserAuth(options);
         this.rtc = createRTCClient(options);
-        this.control = new BrowserControlClient(auth, { fetch: options.fetch });
+        this.control = new BrowserControlClient(auth, {
+            fetch: options.fetch,
+            ...(options.contractProtocol === undefined ? {} : { contractProtocol: options.contractProtocol }),
+            ...(options.registryDigest === undefined ? {} : { registryDigest: options.registryDigest }),
+        });
         this.tasks = new TaskClient(this.control, options.environment);
     }
 }

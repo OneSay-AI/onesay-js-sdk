@@ -22,7 +22,8 @@ embed platform or provider secrets in an application.
 Create a client with `new OneSayClient({ environment, tokenProvider })` and use
 its `rtc` entry. Connect with an existing `roomId`, `appSessionId` and an
 idempotency key. `rtc.connect` returns a OneSay session with `connection`,
-`capabilities`, `state`, `refresh()` and `close()`; it never returns native
+`capabilities`, `state`, `peers`, `microphonePublicationId`, `audio`, `data`,
+`dataTracks` and `close()` (plus deprecated `refresh()`); it never returns native
 objects or connection material. From v0.1.12, `close()` is LiveKit's own
 disconnect: it sends no revoke request, needs no confirmation and returns the
 session's last connection snapshot, whose `state` is not refreshed (it may still
@@ -32,23 +33,62 @@ left and it has not reconnected within about a minute, the connection is ended.
 To end another connection, use `rtc.revoke`. A Consent-required response needs
 the Consent confirmation workflow and then a retry.
 
-To set an initial receiving policy, pass `initialSubscriptions` to the same
-call:
-
 ```ts
 const session = await client.rtc.connect({
   roomId,
   appSessionId,
   idempotencyKey: connectionRequestKey,
-  initialSubscriptions: {
-    publicationIds,
-    expectedPolicyVersion: 0,
-    idempotencyKey: subscriptionRequestKey,
-  },
   signal,
   timeoutMs: 15000,
 });
 ```
+
+### Contract protocol declaration and microphone at connect (optional)
+
+By default the SDK operates on contract protocol 1 (`SPEC_SHA256`) and sends no
+`OneSay-Registry-Digest` header. To opt into contract protocol 2 or later, pass
+`contractProtocol` (for example `2`) or `registryDigest` (from
+`CONTRACT_PROTOCOL_IDENTITIES` / `contractProtocolIdentity`) to
+`new OneSayClient(...)` or `buildBrowserControlRequest(...)` (as well as the
+protocol Consent helpers below). The SDK
+sends `OneSay-Registry-Digest` only on operations that accept protocol
+declaration (`createConsentRequest`, `getConsentRequest`,
+`decideConsentRequest`, `createDelegation`, `createRTCConnection`) and refuses
+unknown protocol values before any request.
+
+With `contractProtocol: 2` (or later), pass `microphoneSourceId` on a Human
+`client.rtc.connect(...)` call (after creating the AppSession with
+`registry_digest: contractProtocolIdentity(2)` and confirming
+`rtc.connection.create` with `microphone_source_id` via
+`normalizeProtocolConsentAction`, `prepareProtocolConsentRequest`,
+`createProtocolConsentRequest`, and `decideProtocolConsentRequest`, which send
+the declared protocol in `OneSay-Registry-Digest` while keeping the Consent JSON
+body `registry_digest` at protocol 1's `SPEC_SHA256`). When the server covers
+the microphone at join admission, `session.microphonePublicationId` holds its
+`pub_` ID (or `null` when the server omits it) and
+`session.audio.publishLocalMicrophone()` publishes browser audio directly with
+no extra server call; passing `microphoneSourceId` without `contractProtocol >= 2`
+or together with `delegationId` is rejected locally. For a delegated Device
+connection, the owner names the Device's microphone Source in the
+`rtc.connection.create` Delegation and delegated Consent (using the same
+protocol 2+ Consent helpers with `actor_principal_id: dev_...` and
+`delegation_id: dlg_...`), and the Device calls
+`client.rtc.connect({ roomId, appSessionId, delegationId, idempotencyKey })`
+without `microphoneSourceId` in the request body; under `contractProtocol >= 2`
+the SDK reads the server's covered `microphone_publication` into
+`session.microphonePublicationId` and publishes via
+`session.audio.publishLocalMicrophone()`.
+
+For legacy policy-subscribed sessions, `initialSubscriptions` (deprecated) can
+still be passed to `rtc.connect` with its own idempotency key (`publicationIds`,
+`expectedPolicyVersion`, `idempotencyKey`) sharing the outer deadline and
+cancellation. The SDK validates and copies the selected set before
+any request, obtains connection admission, has the subscription policy
+accepted, then joins. A rejected or expired initial policy never starts the
+join. Omitting the option joins without a receiving policy; an explicit empty
+set receives nobody, except an Agent where `session.capabilities.autoSubscribe`
+is true. The promise resolves only after the join succeeds. An
+accepted policy is the server's intent; it does not confirm that media flows.
 
 If the Room is still being prepared, the Control API accepts the connection
 request (`202`, `state: "preparing"`) and the same key keeps returning that
@@ -56,15 +96,6 @@ accepted result. `rtc.connect` waits the advertised `retry_after_ms` and asks
 again with a derived key (`<key>:ready-<n>`) within the same deadline. A
 delegated request (`delegationId`) is not retried, because the next key needs its
 own Consent; the SDK throws a retryable `resource_state_invalid` error instead.
-
-The subscription request has its own idempotency key and shares the outer
-deadline and cancellation. The SDK validates and copies the selected set before
-any request, obtains connection admission, has the subscription policy
-accepted, then joins. A rejected or expired initial policy never starts the
-join. Omitting the option joins without a receiving policy; an explicit empty
-set receives nobody, except an Agent where `session.capabilities.autoSubscribe`
-is true. The promise resolves only after the join succeeds. An
-accepted policy is the server's intent; it does not confirm that media flows.
 
 After an ambiguous result, retry with the original keys and the original
 expected version. The SDK does not retry a failed initial connect, chase policy
@@ -76,10 +107,14 @@ versions or retry authorization. A failure may leave a durable admission: use
 When the server refuses the join, `connect` fails with `grant_missing` (403), or
 with `room_closed` (409) when the Room no longer exists. Neither is retryable:
 ask for authorization again before another `connect` (read the Room and the app
-session back, and confirm the Consent again if it is needed). Every other failure
-of the join itself is retryable `client_network_unavailable`: the network or the
-server out of reach, a timeout, or a server that shuts down; it carries no further
-reason. In both cases `resourceId` is the admitted connection. A call that you
+session back, and confirm the Consent again if it is needed). During the join
+itself, `message_invalid` (not retryable) reports that the admission material or
+initial subscription expired or that the Room disconnected during the join, and
+`resource_state_invalid` (not retryable, type `sdk.rtc_encryption`) reports that
+selected end-to-end encryption could not be enabled. Every other failure of the
+join itself is retryable `client_network_unavailable`: the network or the server
+out of reach, a timeout, or a server that shuts down; it carries no further
+reason. In each case `resourceId` is the admitted connection. A call that you
 cancelled or that ran out of `timeoutMs` is `client_network_unavailable` too, and
 not retryable. Errors of the requests before the join keep OneSay's own codes.
 
@@ -117,24 +152,38 @@ grants nothing: the server checks the original Delegation, Grant, Consent,
 resource scope and remaining lifetime. Agent APIs do not accept the Device
 selector.
 
-A Device publishes its microphone with the ESP32 SDK, not with
-`publishMicrophone`: a microphone a Device publishes with this SDK is not
-recorded. Publishing a Device's microphone from JavaScript comes in a later
-release.
+To publish a Device's microphone from JavaScript, name the Device's active
+microphone Source in the Device's `rtc.connection.create` Delegation and
+confirm that delegated Consent with `microphone_source_id` under
+`contractProtocol: 2` (via `createProtocolConsentRequest` and
+`decideProtocolConsentRequest`). The Device then calls `client.rtc.connect`
+with `delegationId` and `idempotencyKey` (omitting `microphoneSourceId` in the
+connect request body), reads `session.microphonePublicationId` when declaring
+`contractProtocol: 2` or later, and calls `session.audio.publishLocalMicrophone()`
+with no extra server call. Legacy deprecated `publishMicrophone({ sourceId,
+delegationId })` is not recorded on the stock media server.
 
 ## Microphone publication
 
-`session.audio.publishMicrophone({ sourceId })` first requests current OneSay
-publication authority, then uses the browser microphone. `mute`, `unmute` and
-`end` expose only OneSay resources. Ending, cancellation, deadlines and session
+Where the join token permits microphone publishing
+(`session.capabilities.canPublishMicrophone`), prefer
+`session.audio.publishLocalMicrophone({ deviceId })`: it captures and publishes
+the browser microphone directly on the media connection with no extra server
+request, and returns `{ state, mute(), unmute(), stop() }`. Calling `stop()`
+stops local capture and unpublishes directly.
+
+For legacy server-admitted publications, `session.audio.publishMicrophone({ sourceId })`
+(deprecated) first requests current OneSay publication authority, then uses the
+browser microphone. `mute`, `unmute` and `end` expose only OneSay resources. Ending, cancellation, deadlines and session
 closure stop local capture; a local success never stands in for a
 server-observed publication or termination. A refused microphone permission
 fails with `client_permission_denied` and a missing microphone with
 `client_device_not_found`; neither is retryable. A microphone held by another
 capture fails with retryable `resource_busy`; the SDK never takes it over or
-stops the other capture. Other start failures are retryable
+stops the other capture. Other capture start failures are retryable
 `client_audio_capture_failed`; a microphone chosen with `deviceId` that is gone is
-one of them.
+one of them. A failed publish, expired binding or refused request keeps its own
+error code.
 
 For new Human audio, the first-use `binding_material.expires_at` is at most 60
 seconds away and within current quota; capture and publication must finish while
@@ -150,8 +199,17 @@ AudioNode, AudioWorklet or native Track/Room API.
 
 ## Receiving audio
 
+When `session.capabilities.autoSubscribe` is `true`, LiveKit subscribes the
+session to every member's audio at join; call `session.audio.enablePlayback()`
+from a user gesture to play it. To mute or unmute one remote peer locally
+without a server request, read opaque session-scoped handles from
+`session.peers` (or `session.onPeersChanged`) and call
+`session.audio.setPeerSubscribed(peer, subscribed)`. To restrict which peers can
+subscribe to tracks you publish, call
+`session.audio.setTrackSubscriptionPermissions({ allowAll, allowedPeers })`.
+
 `session.audio.setSubscriptions({ publicationIds, expectedPolicyVersion })`
-replaces the set of the other participants' publications you receive, through
+(deprecated) replaces the set of the other participants' publications you receive, through
 current OneSay authority; an empty list stops all of them. Where the join token lets LiveKit subscribe the
 session (`session.capabilities.autoSubscribe`), you receive everyone until your
 first accepted `setSubscriptions`, then, of the other participants, only what
@@ -234,7 +292,29 @@ the call continues: a network error, a cancellation, an invalid argument, a 5xx,
 408 or 429 answer, a reply that is not a OneSay error (such as a gateway's error
 page), and any 401 about your own credential, which the call does not depend on.
 
-## Explicit RTC RPC
+## Direct Room data, streams, RPC and data tracks
+
+When the join token permits data publishing (`session.capabilities.canPublishData`),
+`session.data` and `session.dataTracks` operate directly on the media connection
+with no extra server requests after join:
+
+- **Packets (`session.data`):** `send({ topic, payload, reliable?, peers? })`
+  broadcasts to the whole Room when `peers` is omitted, or targets specific
+  opaque `RTCPeerId` handles from `session.peers`. `onMessage(listener)` delivers
+  `{ peer, topic, reliable, payload }`; the receiving application validates peer,
+  topic and payload.
+- **Streams (`session.data.streams`):** `sendText`, `sendBytes`, `streamText`,
+  `streamBytes`, `onTextStream` and `onByteStream` send and receive Room text or
+  byte streams with optional `peers` targeting (broadcast when omitted).
+- **RPC (`session.data.rpc`):** `call({ method, peer, payload, timeoutMs? })`
+  and `register(method, handler)` invoke and handle peer RPC directly with opaque
+  `RTCPeerId` handles.
+- **Data tracks (`session.dataTracks`):** `publishTrack({ name })` publishes a
+  named local track (`{ name, state, push(), flush(), stop() }`),
+  `listRemoteTracks()` and `onRemoteTracksChanged` list remote non-E2EE tracks,
+  and `subscribeTrack({ peer, name, bufferSize?, signal? })` reads frames.
+
+## Explicit RTC RPC (deprecated)
 
 Packets, streams and RPC share one explicit connection policy. The short-lived
 packet material must still be live when that policy is first installed. After

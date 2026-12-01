@@ -1,7 +1,10 @@
 import { createBrowserAuth } from "../auth/token-provider.js";
+import { resolveContractProtocolDeclaration } from "../control/contract-protocol.js";
 import { buildBrowserControlRequest } from "../control/request-plan.js";
 import { executeControlRequest } from "../control/client.js";
+import { isPlainObject, parseStrictWireJSON } from "../control/strict-json.js";
 import { OneSayError } from "../errors/onesay-error.js";
+import { validRealtimeTimestamp } from "../realtime/timestamp.js";
 import { SDK_ENVIRONMENTS } from "../generated/sdk-contract.js";
 import { invalid, requireID, mutationKey, operation } from "./operation.js";
 import { createAudioSession, projectPublication } from "./publication.js";
@@ -17,7 +20,60 @@ import { createDataTracks } from "./data-track.js";
 import { createConnectionQuality } from "./quality.js";
 import { createSessionStateObserver } from "./state-observer.js";
 import { createRoomPresence } from "./presence.js";
-import { joinTokenSubscribes } from "./join-grant-view.js";
+import { joinTokenGrants } from "./join-grant-view.js";
+import { createPeerObserver } from "./peers.js";
+import { createStockSessionData } from "./stock-data-session.js";
+import { createStockDataTracks } from "./stock-data-track.js";
+const COVERED_PUB_ID = /^pub_[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])/;
+const COVERED_BIND_HANDLE = /^[a-f0-9]{64}(?![\s\S])/;
+function decodeConnectionAdmission(wire, allowMicrophonePublication, onMicrophonePublication) {
+    if (!allowMicrophonePublication) {
+        return parseRTCJSON("RTCConnectionAdmissionResponse", wire);
+    }
+    const parsed = parseStrictWireJSON(wire, {
+        maxBytes: RTC_CONNECTION_LIMITS.max_wire_bytes,
+        tokens: RTC_CONNECTION_LIMITS.json_max_tokens,
+        depth: RTC_CONNECTION_LIMITS.json_max_depth,
+    });
+    if (!isPlainObject(parsed) || Object.keys(parsed).length !== 1 || !isPlainObject(parsed.data)) {
+        throw invalid("RTC response is not a valid OneSay connection envelope.");
+    }
+    const rawData = parsed.data;
+    if (!Object.hasOwn(rawData, "microphone_publication")) {
+        return parseRTCJSON("RTCConnectionAdmissionResponse", wire);
+    }
+    const micPub = rawData.microphone_publication;
+    if (!isPlainObject(micPub))
+        throw invalid("RTC microphone publication admission is invalid.");
+    const micKeys = Reflect.ownKeys(micPub);
+    if (micKeys.length !== 2 || !micKeys.includes("publication_id") || !micKeys.includes("binding_material")) {
+        throw invalid("RTC microphone publication admission contains unsupported fields.");
+    }
+    const pubId = micPub.publication_id;
+    const binding = micPub.binding_material;
+    if (typeof pubId !== "string" || !COVERED_PUB_ID.test(pubId) || !isPlainObject(binding)) {
+        throw invalid("RTC microphone publication admission is invalid.");
+    }
+    const bindingKeys = Reflect.ownKeys(binding);
+    if (bindingKeys.length !== 3 || !bindingKeys.includes("type") || !bindingKeys.includes("bind_handle") || !bindingKeys.includes("expires_at")) {
+        throw invalid("RTC microphone publication binding material contains unsupported fields.");
+    }
+    const bindingType = binding.type;
+    const bindHandle = binding.bind_handle;
+    const bindingExpiresAt = binding.expires_at;
+    if (bindingType !== "rtc.publication.v1" ||
+        typeof bindHandle !== "string" || !COVERED_BIND_HANDLE.test(bindHandle) ||
+        typeof bindingExpiresAt !== "string" || bindingExpiresAt.length < 20 || bindingExpiresAt.length > 35 ||
+        !validRealtimeTimestamp(bindingExpiresAt)) {
+        throw invalid("RTC microphone publication binding material is invalid.");
+    }
+    // Clear short-lived binding material immediately; never retain or expose it on the session.
+    binding.bind_handle = "";
+    const { microphone_publication: _omitted, ...strippedData } = rawData;
+    const response = parseRTCJSON("RTCConnectionAdmissionResponse", JSON.stringify({ data: strippedData }));
+    onMicrophonePublication?.(Object.freeze({ publicationId: pubId, bindingExpiresAt }));
+    return response;
+}
 function project(resource) {
     return Object.freeze({ connectionId: resource.connection_id, roomId: resource.room_id, participantId: resource.participant_id,
         appSessionId: resource.app_session_id, generation: resource.connection_generation, state: resource.state,
@@ -58,11 +114,16 @@ export function createRTCClient(options) {
     if (!options || !Object.hasOwn(SDK_ENVIRONMENTS, options.environment))
         throw invalid("Unknown OneSay environment. For environment \"custom\", call setCustomEndpoints first.");
     const validatedAuth = createBrowserAuth(options);
+    const declaredProtocol = resolveContractProtocolDeclaration(options);
     const auth = { tokenProvider: validatedAuth.tokenProvider };
     const environment = options.environment, fetch = options.fetch;
-    const request = async (input, scope, responseType = "RTCConnectionResponse") => {
+    const request = async (input, scope, responseType = "RTCConnectionResponse", admissionOptions) => {
         scope.check();
-        const plan = await scope.race(buildBrowserControlRequest({ ...input, environment }, auth));
+        const plan = await scope.race(buildBrowserControlRequest({
+            ...input,
+            environment,
+            ...(declaredProtocol === null ? {} : { contractProtocol: declaredProtocol.protocol }),
+        }, auth));
         scope.check();
         const response = await scope.race(executeControlRequest(plan, {
             fetch, signal: scope.signal, maxResponseBytes: RTC_CONNECTION_LIMITS.max_wire_bytes,
@@ -73,7 +134,12 @@ export function createRTCClient(options) {
                 if (status === 202 && !accepted)
                     throw invalid("RTC response is not a valid OneSay connection envelope.");
                 try {
-                    return parseRTCJSON(accepted ? "RTCRoomPreparationAcceptedResponse" : responseType, wire);
+                    if (accepted)
+                        return parseRTCJSON("RTCRoomPreparationAcceptedResponse", wire);
+                    if (responseType === "RTCConnectionAdmissionResponse" && admissionOptions?.allowMicrophonePublication) {
+                        return decodeConnectionAdmission(wire, true, admissionOptions.onMicrophonePublication);
+                    }
+                    return parseRTCJSON(responseType, wire);
                 }
                 catch {
                     throw invalid("RTC response is not a valid OneSay connection envelope.");
@@ -133,7 +199,7 @@ export function createRTCClient(options) {
         async connect(settings) {
             // Plain JavaScript callers do not get TypeScript excess-property checks.
             // Never silently ignore an encryption/native option and join without it.
-            const fields = new Set(["roomId", "appSessionId", "signal", "timeoutMs", "idempotencyKey", "delegationId", "initialSubscriptions", "mediaEncryption"]);
+            const fields = new Set(["roomId", "appSessionId", "microphoneSourceId", "signal", "timeoutMs", "idempotencyKey", "delegationId", "initialSubscriptions", "mediaEncryption"]);
             if (!settings || typeof settings !== "object" || Array.isArray(settings) ||
                 ![Object.prototype, null].includes(Object.getPrototypeOf(settings)) ||
                 Reflect.ownKeys(settings).some(key => typeof key !== "string" || !fields.has(key))) {
@@ -144,6 +210,17 @@ export function createRTCClient(options) {
             const encrypted = settings.mediaEncryption === "e2ee";
             requireID("room", settings?.roomId);
             requireID("appsess", settings?.appSessionId);
+            let microphoneSourceId;
+            if (settings.microphoneSourceId !== undefined) {
+                if (declaredProtocol === null || declaredProtocol.protocol < 2) {
+                    throw invalid("RTC microphoneSourceId requires declaring contractProtocol 2 or later.");
+                }
+                if (settings.delegationId !== undefined) {
+                    throw invalid("RTC microphoneSourceId is not supported on delegated connections; name the Device's microphone Source in the rtc.connection.create Delegation and Consent instead.");
+                }
+                requireID("src", settings.microphoneSourceId);
+                microphoneSourceId = settings.microphoneSourceId;
+            }
             const roomId = settings.roomId, appSessionId = settings.appSessionId;
             const signal = settings.signal, timeoutMs = settings.timeoutMs;
             const delegationId = settings.delegationId, key = mutationKey(settings.idempotencyKey, delegationId);
@@ -172,10 +249,20 @@ export function createRTCClient(options) {
                 // key. A delegated request needs its own Consent per key, so it is
                 // returned to the caller instead.
                 let response;
+                let coveredMicrophone = null;
+                const readCoveredMicrophone = () => coveredMicrophone;
+                // A delegated Device create omits microphone_source_id on the wire (Control matches the Source named in the
+                // owner's Delegation and Consent) and returns microphone_publication when contractProtocol >= 2 is declared.
+                const allowDeviceCoveredMicrophone = delegationId !== undefined && declaredProtocol !== null && declaredProtocol.protocol >= 2;
+                const admissionOptions = {
+                    allowMicrophonePublication: microphoneSourceId !== undefined || allowDeviceCoveredMicrophone,
+                    onMicrophonePublication: (info) => { coveredMicrophone = info; },
+                };
                 for (let attempt = 0;; attempt++) {
+                    coveredMicrophone = null;
                     const attemptKey = attempt === 0 ? key : `${key}:ready-${attempt}`;
                     response = await request({ operationId: "createRTCConnection", idempotencyKey: attemptKey, ...(delegationId === undefined ? {} : { delegationId }),
-                        body: { room_id: roomId, app_session_id: appSessionId, ...(encrypted ? { media_encryption: "e2ee" } : {}) } }, scope, "RTCConnectionAdmissionResponse");
+                        body: { room_id: roomId, app_session_id: appSessionId, ...(encrypted ? { media_encryption: "e2ee" } : {}), ...(microphoneSourceId === undefined ? {} : { microphone_source_id: microphoneSourceId }) } }, scope, "RTCConnectionAdmissionResponse", admissionOptions);
                     if (!("state" in response.data) || response.data.state !== "preparing")
                         break;
                     if (response.data.room_id !== roomId)
@@ -199,6 +286,14 @@ export function createRTCClient(options) {
                 if (!Number.isFinite(expires) || !Number.isFinite(resourceExpiry) || remaining <= 0 || expires > resourceExpiry ||
                     remaining > RTC_CONNECTION_LIMITS.max_material_ttl_seconds * 1000 + 5000)
                     throw invalid("RTC connection material has an invalid lifetime.", connection.connectionId);
+                const coveredInfo = readCoveredMicrophone();
+                if (coveredInfo !== null) {
+                    const micExpires = Date.parse(coveredInfo.bindingExpiresAt);
+                    if (!Number.isFinite(micExpires) || micExpires > resourceExpiry) {
+                        throw invalid("RTC microphone publication material has an invalid lifetime.", connection.connectionId);
+                    }
+                }
+                const microphonePublicationId = coveredInfo?.publicationId ?? null;
                 let url;
                 try {
                     url = new URL(material.server_url);
@@ -220,7 +315,7 @@ export function createRTCClient(options) {
                 const room = native;
                 let state = "connected", snapshot = connection;
                 let disconnecting;
-                let detach = () => { }, disposeAudio = () => { }, disposePackets = () => { }, disposeData = () => { }, disposePresence = () => { };
+                let detach = () => { }, disposeAudio = () => { }, disposePackets = () => { }, disposeStockData = () => { }, disposeData = () => { }, disposePresence = () => { }, disposePeers = () => { };
                 const closed = () => state === "closed";
                 const quality = createConnectionQuality(room, () => state);
                 const stateObserver = createSessionStateObserver(() => state);
@@ -229,7 +324,9 @@ export function createRTCClient(options) {
                     state = "closed";
                     keys?.dispose();
                     quality.dispose();
+                    disposePeers();
                     disposePresence();
+                    disposeStockData();
                     disposePackets();
                     disposeData();
                     disposeAudio();
@@ -275,7 +372,8 @@ export function createRTCClient(options) {
                 }
                 const schedule = keys;
                 const refreshKeys = schedule === undefined ? undefined : (keyScope) => keyScope.race(schedule.refresh());
-                const subscriptionContext = { room, connection: () => snapshot, closed, accepted: refreshKeys, grant: joinTokenSubscribes(material.access_token),
+                const tokenGrants = joinTokenGrants(material.access_token);
+                const subscriptionContext = { room, connection: () => snapshot, closed, accepted: refreshKeys, grant: tokenGrants.autoSubscribe,
                     update: (input, updateScope) => request(input, updateScope, "RTCSubscriptionAdmissionResponse") };
                 let initialController;
                 if (initial) {
@@ -294,7 +392,6 @@ export function createRTCClient(options) {
                 if (schedule)
                     await scope.race(schedule.refresh());
                 checkJoin();
-                const autoSubscribe = joinTokenSubscribes(material.access_token); // the join grant's canSubscribe, a view only
                 // The native connect keeps livekit-client's own timeouts and retry; the OneSay deadline pauses.
                 await scope.native(room.connect(url.toString(), material.access_token));
                 checkJoin();
@@ -312,9 +409,14 @@ export function createRTCClient(options) {
                 // Joining consumed the short material. As in LiveKit's own clients, the token's lifetime bounds the join only: the joined
                 // session lasts until LiveKit disconnects it (money exhaustion or revocation through RoomService) or the caller closes it.
                 // No local clock ends it: a call ends only when its money runs out, it is revoked, or someone hangs up.
-                const capabilities = Object.freeze({ audio: data.capabilities.audio, dataPackets: data.capabilities.data_packets,
+                const capabilities = Object.freeze({
+                    audio: data.capabilities.audio, dataPackets: data.capabilities.data_packets,
                     // Only this session's selected mode is reported, never server discovery alone.
-                    dataTracks: data.capabilities.data_tracks, e2ee: schedule !== undefined, autoSubscribe });
+                    dataTracks: data.capabilities.data_tracks, e2ee: schedule !== undefined,
+                    autoSubscribe: tokenGrants.autoSubscribe,
+                    canPublishMicrophone: tokenGrants.canPublishMicrophone,
+                    canPublishData: tokenGrants.canPublishData,
+                });
                 let closing;
                 const publicationSlots = new Set();
                 const publicationContext = { room, connection: () => snapshot, closed, publicationSlots, beforePublish: refreshKeys,
@@ -322,29 +424,44 @@ export function createRTCClient(options) {
                     end: (id, options) => client.endPublication(snapshot.roomId, id, options) };
                 const audio = createAudioSession(publicationContext);
                 const dataTracks = createDataTracks(publicationContext);
-                disposeData = dataTracks.dispose;
+                const stockDataTracks = createStockDataTracks({ room, closed, publicationSlots });
+                disposeData = () => { stockDataTracks.dispose(); dataTracks.dispose(); };
                 const subscriptions = initialController ?? createAudioSubscriptions(subscriptionContext);
                 const packets = createSessionPackets({ room, connection: () => snapshot, closed,
                     update: (input, scope) => request(input, scope, "RTCPacketPolicyResponse") });
                 disposePackets = packets.dispose;
+                const stockData = createStockSessionData({ room, closed });
+                disposeStockData = stockData.dispose;
                 disposeAudio = () => { subscriptions.dispose(); audio.dispose(); };
                 const presence = createRoomPresence({ runtime: room, closed });
                 disposePresence = presence.dispose;
+                const peers = createPeerObserver({ runtime: room, closed });
+                disposePeers = peers.dispose;
                 const audioAPI = Object.freeze({
+                    publishLocalMicrophone: audio.api.publishLocalMicrophone,
                     publishMicrophone: audio.api.publishMicrophone,
                     get subscriptionPolicy() { return subscriptions.api.subscriptionPolicy; },
                     get playbackEnabled() { return subscriptions.api.playbackEnabled; },
                     get agentStates() { return subscriptions.api.agentStates; },
                     onAgentStatesChanged: subscriptions.api.onAgentStatesChanged,
+                    setPeerSubscribed: subscriptions.api.setPeerSubscribed,
+                    setTrackSubscriptionPermissions: subscriptions.api.setTrackSubscriptionPermissions,
                     setSubscriptions: subscriptions.api.setSubscriptions,
                     enablePlayback: subscriptions.api.enablePlayback,
                 });
                 const session = Object.freeze({
-                    get state() { return state; }, onStateChanged: stateObserver.subscribe, get connection() { return snapshot; }, capabilities, audio: audioAPI, packets: packets.api,
+                    get state() { return state; }, onStateChanged: stateObserver.subscribe, get connection() { return snapshot; }, microphonePublicationId, capabilities, audio: audioAPI, data: stockData.api, packets: packets.api,
+                    get peers() { return peers.current; }, onPeersChanged: peers.subscribe,
                     get connectionQuality() { return quality.current; }, onConnectionQualityChanged: quality.subscribe,
                     get presence() { return presence.current; }, onPresenceChanged: presence.onPresenceChanged, onParticipantLeft: presence.onParticipantLeft,
-                    dataTracks: Object.freeze({ publish: dataTracks.publish, get subscriptionPolicy() { return subscriptions.api.subscriptionPolicy; },
-                        setSubscriptions: subscriptions.api.setSubscriptions, frames: subscriptions.frames }),
+                    dataTracks: Object.freeze({
+                        publishTrack: stockDataTracks.publishTrack,
+                        listRemoteTracks: stockDataTracks.listRemoteTracks,
+                        onRemoteTracksChanged: stockDataTracks.onRemoteTracksChanged,
+                        subscribeTrack: stockDataTracks.subscribeTrack,
+                        publish: dataTracks.publish, get subscriptionPolicy() { return subscriptions.api.subscriptionPolicy; },
+                        setSubscriptions: subscriptions.api.setSubscriptions, frames: subscriptions.frames,
+                    }),
                     async refresh(settings = {}) {
                         try {
                             const next = await client.get(snapshot.connectionId, settings);

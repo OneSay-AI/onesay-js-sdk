@@ -5,7 +5,7 @@ import type { RTCPublicationAdmissionResponse, RTCPublicationResource } from "..
 import type { RTCConnection, RTCMutationOptions, RTCOperationOptions } from "./client.ts";
 import { invalid, mutationKey, operation, requireID } from "./operation.ts";
 
-import type { RTCAudioPublication, RTCAudioSession, RTCPublication, RTCPublishMicrophoneOptions } from "./publication-types.ts";
+import type { RTCAudioPublication, RTCAudioSession, RTCLocalMicrophone, RTCMicrophoneOptions, RTCPublication, RTCPublishMicrophoneOptions } from "./publication-types.ts";
 
 export function projectPublication(p: RTCPublicationResource): RTCPublication {
   return Object.freeze({ publicationId: p.publication_id, signalId: p.signal_id, roomId: p.room_id, participantId: p.participant_id,
@@ -52,11 +52,120 @@ const captureFailure = (error: unknown, resourceId?: string): OneSayError => {
 };
 
 /** Internal SDK composition; native objects never appear on the public surface. */
-export function createAudioSession(context: Context): { api: Pick<RTCAudioSession, "publishMicrophone">; dispose(): void } {
+export function createAudioSession(context: Context): { api: Pick<RTCAudioSession, "publishLocalMicrophone" | "publishMicrophone">; dispose(): void } {
   const entries = new Map<string, { key: string; delegationId?: string; promise: Promise<RTCAudioPublication>; stop(): void }>();
+  const localMicrophones = new Map<string, { stop(): void }>();
   const slots = context.publicationSlots ?? new Set<string>();
+  const localMicKeys = new Set(["deviceId", "signal", "timeoutMs"]);
+  let nextLocalSlot = 0;
   let disposed = false;
-  const api: Pick<RTCAudioSession, "publishMicrophone"> = Object.freeze({
+  const api: Pick<RTCAudioSession, "publishLocalMicrophone" | "publishMicrophone"> = Object.freeze({
+    publishLocalMicrophone(options: RTCMicrophoneOptions = {}) {
+      try {
+        if (!options || typeof options !== "object" || Array.isArray(options) ||
+            Object.keys(options).some(key => !localMicKeys.has(key))) {
+          throw invalid("Invalid microphone options.");
+        }
+        const settings = { ...options };
+        if (disposed || context.closed()) throw invalid("RTC connection is closed.");
+        if (settings.deviceId !== undefined && (typeof settings.deviceId !== "string" || !settings.deviceId.length || settings.deviceId.length > 512)) {
+          throw invalid("Invalid microphone selection.");
+        }
+        if (slots.size >= 8) throw new OneSayError("quota_exceeded", "RTC local publication capacity is full.", { retryable: false });
+        const slotKey = `local-mic:${++nextLocalSlot}`;
+        const scope = operation(settings);
+        slots.add(slotKey);
+        let track: MicrophoneHandle | undefined;
+        let state: "publishing" | "muted" | "stopped" = "stopped";
+        let accepted = false, terminal = false;
+        let changing: Promise<void> | undefined, stopping: Promise<void> | undefined;
+        const releaseLocal = () => {
+          if (terminal) return;
+          terminal = true; state = "stopped"; scope.cancel();
+          localMicrophones.delete(slotKey);
+          slots.delete(slotKey);
+        };
+        const stopImmediate = () => {
+          const current = track;
+          track = undefined;
+          releaseLocal();
+          if (current) {
+            current.stop();
+            void current.unpublish().catch(() => {});
+          }
+        };
+        const check = () => { scope.check(); if (terminal || disposed || context.closed()) throw invalid("RTC audio operation is closed."); };
+        localMicrophones.set(slotKey, { stop: stopImmediate });
+        return Promise.resolve().then(async (): Promise<RTCLocalMicrophone> => {
+          try {
+            check();
+            if (context.beforePublish) { await context.beforePublish(scope); check(); }
+            let capturing: Promise<MicrophoneHandle>;
+            try { capturing = context.room.captureMicrophone(settings.deviceId); }
+            catch (error) { throw captureFailure(error); }
+            track = await scope.native(capturing.then(captured => {
+              if (scope.signal.aborted || terminal || disposed || context.closed()) { captured.stop(); check(); }
+              return captured;
+            }).catch(error => { if (error instanceof OneSayError) throw error; throw captureFailure(error); }));
+            check();
+            const captured = track;
+            const publishing = captured.publish().then(published => {
+              if (scope.signal.aborted || terminal || disposed || context.closed()) {
+                captured.stop(); void captured.unpublish().catch(() => {}); check();
+              }
+              return published;
+            });
+            await scope.native(publishing); check();
+            state = "publishing";
+            const changeMute = (muted: boolean, opts: RTCOperationOptions = {}): Promise<void> => {
+              if (changing) return Promise.reject(invalid("An audio state change is already in progress."));
+              let current: ReturnType<typeof operation>;
+              try { current = operation(opts); }
+              catch (error) { return Promise.reject(safeError(error)); }
+              changing = Promise.resolve().then(async () => {
+                try {
+                  current.check();
+                  if (state === "stopped" || disposed || context.closed()) throw invalid("RTC audio is stopped.");
+                  await current.native(muted ? captured.mute() : captured.unmute());
+                  current.check();
+                  if (terminal) throw invalid("RTC audio stopped during the operation.");
+                  state = muted ? "muted" : "publishing";
+                } catch (error) { stopImmediate(); throw safeError(error); }
+                finally { current.dispose(); changing = undefined; }
+              });
+              return changing;
+            };
+            const handle: RTCLocalMicrophone = Object.freeze({
+              get state() { return state; },
+              mute: (opts?: RTCOperationOptions) => changeMute(true, opts),
+              unmute: (opts?: RTCOperationOptions) => changeMute(false, opts),
+              stop(opts: RTCOperationOptions = {}) {
+                if (stopping) return stopping;
+                let stopScope: ReturnType<typeof operation> | undefined;
+                try { stopScope = operation(opts); stopScope.check(); }
+                catch (error) { stopScope?.dispose(); return Promise.reject(safeError(error)); }
+                const active = track;
+                track = undefined;
+                releaseLocal();
+                if (active) active.stop();
+                const ownedScope = stopScope;
+                stopping = Promise.resolve().then(async () => {
+                  try {
+                    if (active) await ownedScope.native(active.unpublish());
+                    ownedScope.check();
+                  } catch (error) { throw safeError(error); }
+                  finally { ownedScope.dispose(); }
+                });
+                return stopping;
+              },
+            });
+            accepted = true;
+            return handle;
+          } catch (error) { throw safeError(error); }
+          finally { scope.dispose(); if (!accepted) stopImmediate(); }
+        });
+      } catch (error) { return Promise.reject(safeError(error)); }
+    },
     publishMicrophone(settings: RTCPublishMicrophoneOptions) {
       try {
         requireID("src", settings?.sourceId);
@@ -173,5 +282,11 @@ export function createAudioSession(context: Context): { api: Pick<RTCAudioSessio
       } catch (error) { return Promise.reject(safeError(error)); }
     },
   });
-  return { api, dispose() { disposed = true; for (const entry of [...entries.values()]) entry.stop(); entries.clear(); } };
+  return { api, dispose() {
+    disposed = true;
+    for (const entry of [...localMicrophones.values()]) entry.stop();
+    localMicrophones.clear();
+    for (const entry of [...entries.values()]) entry.stop();
+    entries.clear();
+  } };
 }

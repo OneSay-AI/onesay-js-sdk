@@ -2,6 +2,27 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.1.13（预览版）
+
+### 新增
+
+- **加入后无需额外服务端调用即可直接发布麦克风。** `session.audio.publishLocalMicrophone({ deviceId })`按加入令牌的`session.capabilities.canPublishMicrophone`权限直接发布浏览器麦克风，并返回`{ state, mute(), unmute(), stop() }`。调用`stop()`会直接停止本地采集并取消发布，采集错误码保持一致（`client_permission_denied`、`client_device_not_found`、`resource_busy`和`client_audio_capture_failed`）。
+- **不透明的远端对端句柄与本地音频控制。** `session.peers`和`session.onPeersChanged`为当前已连接的远端参与者提供会话作用域的`RTCPeerId`句柄（绝不暴露原生对象或原生身份）。`session.audio.setPeerSubscribed(peer, subscribed)`在本地静音或取消静音指定对端的音频，`session.audio.setTrackSubscriptionPermissions({ allowAll, allowedPeers })`控制哪些对端可以订阅你发布的音轨，两者都直接在媒体连接上执行，不发额外的服务端请求。
+- **直接收发房间数据、流、RPC和数据轨道。** 在加入令牌的`session.capabilities.canPublishData`权限下，`session.data`直接收发房间数据包（`send`、`onMessage`）、文本与字节流（`session.data.streams`：`sendText`、`sendBytes`、`streamText`、`streamBytes`、`onTextStream`、`onByteStream`）以及对端RPC（`session.data.rpc`：`call`、`register`），省略`peers`时默认向整个房间广播。`session.dataTracks`新增`publishTrack({ name })`、`listRemoteTracks()`、`onRemoteTracksChanged`和`subscribeTrack({ peer, name })`，同样直接通过媒体连接收发，无需额外服务端调用。
+- **可选的接口协议声明与连接时麦克风准入（直接用户与委托设备）。** `OneSayClient`和`buildBrowserControlRequest`支持传入`contractProtocol`（例如`2`）或`registryDigest`（配合`CONTRACT_PROTOCOL_HEADER`、`CONTRACT_PROTOCOL_IDENTITIES`、`CONTRACT_PROTOCOL_DECLARATION_OPERATIONS`、`contractProtocolIdentity`和`resolveContractProtocolDeclaration`），只在接受协议声明的操作上发送`OneSay-Registry-Digest`头（`createConsentRequest`、`getConsentRequest`、`decideConsentRequest`、`createDelegation`和`createRTCConnection`）。声明`contractProtocol: 2`或更高版本时，直接用户的`client.rtc.connect({ ..., microphoneSourceId })`会在连接准入时一并申请麦克风覆盖，并在`session.microphonePublicationId`上返回准入的`pub_` ID（或`null`）；委托设备的`client.rtc.connect({ roomId, appSessionId, delegationId, idempotencyKey })`不在请求体中传`microphoneSourceId`，同样可在`session.microphonePublicationId`上接收由所有者委托覆盖的麦克风准入ID，并直接调用`session.audio.publishLocalMicrophone()`发布。配套的用户同意辅助函数`normalizeProtocolConsentAction`、`prepareProtocolConsentRequest`、`protocolConsentActionDigest`、`parseProtocolConsentRequestResponseJSON`、`createProtocolConsentRequest`、`getProtocolConsentRequest`和`decideProtocolConsentRequest`同时支持直接用户和委托设备的`rtc.connection.create`（带`microphone_source_id`），在`OneSay-Registry-Digest`头中发送声明的协议，同时保持用户同意JSON请求体中的`registry_digest`为协议1的`SPEC_SHA256`。
+
+### 变更
+
+- **旧的通话中服务端调用接口保留并标记为`@deprecated`。** `publishMicrophone`、`setSubscriptions`、`subscriptionPolicy`、`initialSubscriptions`、`session.packets`、`dataTracks.publish`、`dataTracks.setSubscriptions`、`dataTracks.frames`和`session.refresh`继续保留以维持兼容；新代码请改用`publishLocalMicrophone`、`setPeerSubscribed`、`setTrackSubscriptionPermissions`、`session.data`以及`session.dataTracks.publishTrack`/`subscribeTrack`。
+- **浏览器示例与文档修正。** `examples/rtc-browser`从默认连接输入中去掉了空的`initialSubscriptions`，并更新为使用`publishLocalMicrophone`、`setPeerSubscribed`、`session.data`和`session.dataTracks.publishTrack`。同时合入了0.1.12遗留的六处文本修正（涉及`docs/REFERENCE.md`、`CHANGELOG.md`、`CHANGELOG.zh-CN.md`、`src/rtc/media-keys.ts`和`examples/rtc-browser`）。
+- **公开接口的变化。** 0.1.12的公开函数和类型没有删除，也没有改名。自己构造`RTCSession`、`RTCAudioSession`或`RTCDataTracks`的代码（例如测试中的模拟对象）需要补上新成员（`peers`、`onPeersChanged`、`data`、`microphonePublicationId`、`capabilities.canPublishMicrophone`、`capabilities.canPublishData`、`publishLocalMicrophone`、`setPeerSubscribed`、`setTrackSubscriptionPermissions`、`publishTrack`、`listRemoteTracks`、`onRemoteTracksChanged`和`subscribeTrack`），才能通过类型检查。
+- **默认协议没有变化。** 未传`contractProtocol`的请求仍使用协议1（`SPEC_SHA256`未变），所以0.1.12在当前服务上仍可正常使用。`livekit-client`仍为2.22.3，最低运行环境仍为Node.js 22.12或更高版本（`engines`；我用Node.js 24测试）。
+
+### 已知问题
+
+- 与0.1.12相同。`mute()`或`unmute()`失败时，麦克风的发布会结束：请重新发布。
+- 已弃用的设备端`publishMicrophone({ sourceId, delegationId })`在标准媒体服务器上不会被记录：请在设备的`rtc.connection.create`委托与用户同意中指定设备的麦克风音频源，并改用`publishLocalMicrophone()`。
+
 ## 0.1.12（预览版）
 
 ### 变更
@@ -14,9 +35,9 @@
 - **`enablePlayback()`失败时**（浏览器拒绝，或者超过时限），`autoSubscribe`为`true`的连接不会结束任何订阅：请在用户点击时再调用一次。其他连接仍然会结束已选的订阅。
 - **`session.close()`就是LiveKit自己的断开连接。** 不再发送撤销请求，也不需要确认，返回最后一次读取到的连接快照，传给它的选项不起作用。如果你在大约一分钟内没有重新连接，服务端会结束这个连接。v0.1.10和v0.1.11会先断开再撤销；依赖这次撤销的应用需要自己调用`client.rtc.revoke`。
 - **加入被拒绝时会明确说明。** 服务端拒绝加入时，`connect`返回`grant_missing`（403）或`room_closed`（409），两者都不可重试；`client_network_unavailable`表示之后再试可能成功的失败（网络或服务端无法连通、超时、服务端正在关闭），也表示调用被取消或到了时限，这种情况不可重试。
-- **麦克风失败有了自己的错误码。** 用户或浏览器拒绝麦克风时，`publishMicrophone`返回`client_permission_denied`；没有麦克风时返回`client_device_not_found`，两者都不可重试；麦克风被其他采集占用时返回`resource_busy`（可重试）。其他失败与以前一样，都是`client_audio_capture_failed`（可重试），包括用`deviceId`选定的麦克风已经不在了。
+- **麦克风失败有了自己的错误码。** 用户或浏览器拒绝麦克风时，`publishMicrophone`返回`client_permission_denied`；没有麦克风时返回`client_device_not_found`，两者都不可重试；麦克风被其他采集占用时返回`resource_busy`（可重试）。其他采集失败与以前一样，都是`client_audio_capture_failed`（可重试），包括用`deviceId`选定的麦克风已经不在了；原生发布失败、绑定过期或请求被拒绝保留各自的错误码。
 - **连接和发布使用`livekit-client`自己的超时和重试**，不再使用SDK更短的时限。浏览器连接、请求麦克风、采集或发布期间，`timeoutMs`暂停计时，所以`connect`和`publishMicrophone`可能比它更久。
-- **端到端加密：读取媒体密钥失败不再结束通话**，读取被拒绝，或者密钥已不覆盖当前时间，也不会结束。已安装的密钥会保留，下一次读取成功后恢复；在这之前，这一方没有密钥的音频帧听不到。服务端通过移出参与者来结束访问。在0.1.11中，这样的读取会结束通话：依赖这一点的应用需要自己调用`session.close()`。
+- **端到端加密：读取媒体密钥失败不再结束通话**，读取被拒绝，或者密钥已不覆盖当前时间，也不会结束。已安装的密钥会保留，下一次读取成功后恢复；在这之前，这一方没有密钥的音频帧听不到。服务端通过移出参与者来结束访问。在0.1.11中，读取被拒绝或已下发密钥不再覆盖当前时间会结束通话（单次瞬时读取失败不会）：依赖这一点的应用需要自己调用`session.close()`。读取失败仍然会让发起这次读取的`connect`、`publishMicrophone`或`setSubscriptions`调用失败。
 - **结束时间距创建超过1,200秒的连接可以正常读取。** v0.1.11会拒绝这样的响应。本版本没有进行过超过这个时长的通话。
 - **`session.audio.agentStates`还会列出LiveKit已订阅的Agent**，其中`publicationId`和`sourceId`为空，generation为0。你选中的音轨保留自己的ID。按`publicationId`查找条目的代码需要考虑空值。
 - **`autoSubscribe`为`true`时，`initialSubscriptions`** 与`setSubscriptions`一样只在其他人之间选择：空列表不再让Agent静音。

@@ -5,14 +5,14 @@ const key = value => {
   if (typeof value !== 'string' || !value.length) throw new TypeError('Supply and retain an explicit mutation key.');
   return value;
 };
-const settings = (input, operation = {}) => ({ ...copy(input), ...operation });
+const settings = (input = {}, operation = {}) => ({ ...copy(input ?? {}), ...operation });
 const textBytes = value => { if (typeof value !== 'string') throw new TypeError('Example text must be a string.'); return new TextEncoder().encode(value); };
 
 // The Room, app session and Consent steps follow the JavaScript quickstart's "JavaScript + Realtime RTC" section and the Actions
 // and inputs the console's voice call test confirms. `flow` carries the package's public Consent client, the SDK's
 // registry digest, the client's environment and its token provider; the Human decides every request.
 export function createRTCExample(client, observe = () => {}, observeState = () => {}, flow = null) {
-  let session, microphone, dataPublication, pendingConsent, publishState = () => {};
+  let session, microphone, dataTrack, pendingConsent, publishState = () => {};
   const listeners = new Set();
   const live = () => {
     if (!session || session.state !== 'connected') throw new Error('Connect the original RTC session first.');
@@ -65,7 +65,6 @@ export function createRTCExample(client, observe = () => {}, observeState = () =
       if (session && session.state !== 'closed') throw new Error('Close the existing RTC session before reconnecting.');
       for (const detach of listeners) detach(); listeners.clear();
       const selected = settings(input, operation); key(selected.idempotencyKey);
-      // initialSubscriptions is the complete explicit desired set, including [].
       session = await client.rtc.connect(selected);
       const current = session;
       let listening = true, previous;
@@ -79,44 +78,59 @@ export function createRTCExample(client, observe = () => {}, observeState = () =
       const detachState = current.onStateChanged(publishState);
       listen(() => { listening = false; detachState(); });
       publishState();
-      microphone = undefined; dataPublication = undefined;
+      microphone = undefined; dataTrack = undefined;
       return session.connection;
     },
-    async publishMicrophone(input, operation) {
-      if (microphone && microphone.state !== 'stopped') throw new Error('End the existing microphone publication first.');
-      const selected = settings(input, operation); key(selected.idempotencyKey);
-      microphone = await live().audio.publishMicrophone(selected);
-      return microphone.publication;
+    async publishLocalMicrophone(input = {}, operation) {
+      if (microphone && microphone.state !== 'stopped') throw new Error('Stop the existing local microphone first.');
+      microphone = await live().audio.publishLocalMicrophone(settings(input, operation));
+      return { state: microphone.state };
     },
-    mute(_input, operation) { if (!microphone) throw new Error('No microphone publication.'); return microphone.mute(operation); },
-    unmute(_input, operation) { if (!microphone) throw new Error('No microphone publication.'); return microphone.unmute(operation); },
-    endMicrophone(input, operation) { if (!microphone) throw new Error('No microphone publication.'); key(input.idempotencyKey); return microphone.end(settings(input, operation)); },
-    subscriptions(input, operation) { key(input.idempotencyKey); return live().audio.setSubscriptions(settings(input, operation)); },
+    mute(_input, operation) { if (!microphone) throw new Error('No local microphone.'); return microphone.mute(operation); },
+    unmute(_input, operation) { if (!microphone) throw new Error('No local microphone.'); return microphone.unmute(operation); },
+    async stopLocalMicrophone(_input, operation) {
+      if (!microphone) throw new Error('No local microphone.');
+      await microphone.stop(operation);
+      return { state: microphone.state };
+    },
+    listPeers() { return { peers: [...live().peers] }; },
+    watchPeers() {
+      return listen(live().onPeersChanged(peers => observe({ kind: 'peers', peers: [...peers] })));
+    },
+    setPeerSubscribed(input) {
+      const selected = copy(input);
+      live().audio.setPeerSubscribed(selected.peer, selected.subscribed);
+      return { peer: selected.peer, subscribed: selected.subscribed };
+    },
+    setTrackSubscriptionPermissions(input) {
+      const selected = copy(input);
+      live().audio.setTrackSubscriptionPermissions(selected);
+      return { allowAll: selected.allowAll };
+    },
     // Called synchronously by the page's click handler, before any other await.
     enablePlayback(_input, operation) { return live().audio.enablePlayback(operation); },
-    packetPolicy(input, operation) { key(input.idempotencyKey); return live().packets.updatePolicy(settings(input, operation)); },
-    sendPacket(input, operation) {
+    sendData(input, operation) {
       const selected = settings(input, operation);
       selected.payload = textBytes(selected.text); delete selected.text;
-      return live().packets.send(selected); // Native handoff, not delivery.
+      return live().data.send(selected); // Native handoff, not delivery.
     },
-    receivePackets() {
-      return listen(live().packets.onPacket(packet => observe({ kind: 'packet', participantId: packet.participantId,
-        topic: packet.topic, reliable: packet.reliable, bytes: packet.payload.byteLength })));
+    receiveData() {
+      return listen(live().data.onMessage(message => observe({ kind: 'data', peer: message.peer,
+        topic: message.topic, reliable: message.reliable, bytes: message.payload.byteLength })));
     },
-    sendText(input, operation) { return live().packets.streams.sendText(settings(input, operation)); },
+    sendText(input, operation) { return live().data.streams.sendText(settings(input, operation)); },
     sendBytes(input, operation) {
       const selected = settings(input, operation);
       selected.bytes = textBytes(selected.text); delete selected.text;
-      return live().packets.streams.sendBytes(selected);
+      return live().data.streams.sendBytes(selected);
     },
     receiveStreams(input) {
-      const streams = live().packets.streams;
+      const streams = live().data.streams;
       const consume = kind => async stream => {
         let bytes = 0;
         try {
           for await (const chunk of stream) bytes += kind === 'text' ? textBytes(chunk).byteLength : chunk.byteLength;
-          observe({ kind: kind + '_stream', participantId: stream.participantId, topic: stream.topic, bytes });
+          observe({ kind: kind + '_stream', peer: stream.peer, topic: stream.topic, bytes });
         } catch { observe({ kind: kind + '_stream', status: 'incomplete_or_cancelled' }); }
       };
       const text = streams.onTextStream(input.topic, consume('text'));
@@ -128,21 +142,33 @@ export function createRTCExample(client, observe = () => {}, observeState = () =
     registerRPC(input) {
       // Deliberately has no privileged side effect. Real Actions still need
       // server Grant/Consent/idempotency and cannot be inferred from this reply.
-      return listen(live().packets.rpc.register(input.method, request => request.payload));
+      return listen(live().data.rpc.register(input.method, request => request.payload));
     },
-    callRPC(input, operation) { return live().packets.rpc.call(settings(input, operation)); },
-    async publishData(input, operation) {
-      if (dataPublication && dataPublication.state !== 'stopped') throw new Error('End the existing data publication first.');
-      key(input.idempotencyKey); dataPublication = await live().dataTracks.publish(settings(input, operation));
-      return dataPublication.publication;
+    callRPC(input, operation) { return live().data.rpc.call(settings(input, operation)); },
+    async publishDataTrack(input, operation) {
+      if (dataTrack && dataTrack.state !== 'stopped') throw new Error('Stop the existing local data track first.');
+      dataTrack = await live().dataTracks.publishTrack(settings(input, operation));
+      return { name: dataTrack.name, state: dataTrack.state };
     },
-    pushData(input, operation) {
-      if (!dataPublication) throw new Error('No data publication.');
-      return dataPublication.push({ payload: textBytes(input.text) }, operation);
+    pushDataTrack(input, operation) {
+      if (!dataTrack) throw new Error('No local data track.');
+      return dataTrack.push({ payload: textBytes(input.text) }, operation);
     },
-    endData(input, operation) { if (!dataPublication) throw new Error('No data publication.'); key(input.idempotencyKey); return dataPublication.end(settings(input, operation)); },
-    async nextDataFrame(input, operation) {
-      const frames = live().dataTracks.frames(input.publicationId, { signal: operation?.signal, bufferSize: 1 });
+    async stopDataTrack(_input, operation) {
+      if (!dataTrack) throw new Error('No local data track.');
+      await dataTrack.stop(operation);
+      return { name: dataTrack.name, state: dataTrack.state };
+    },
+    listDataTracks() {
+      return { tracks: live().dataTracks.listRemoteTracks().map(track => ({ peer: track.peer, name: track.name })) };
+    },
+    watchDataTracks() {
+      return listen(live().dataTracks.onRemoteTracksChanged(tracks => observe({ kind: 'data_tracks',
+        tracks: tracks.map(track => ({ peer: track.peer, name: track.name })) })));
+    },
+    async nextDataTrackFrame(input, operation) {
+      const selected = copy(input);
+      const frames = live().dataTracks.subscribeTrack({ peer: selected.peer, name: selected.name, signal: operation?.signal, bufferSize: 1 });
       try {
         const next = await frames.next();
         return next.done ? { kind: 'data_reader_closed' } : { kind: 'data_frame', bytes: next.value.payload.byteLength,
@@ -153,13 +179,12 @@ export function createRTCExample(client, observe = () => {}, observeState = () =
     getAgent(input, operation) { return client.rtc.agents.get(input.roomId, input.agentExecutionId, operation); },
     stopAgent(input, operation) { key(input.idempotencyKey); return client.rtc.agents.stop(input.roomId, input.agentExecutionId,
       { ...operation, idempotencyKey: input.idempotencyKey }); },
-    async close(input, operation) {
+    async close(input = {}, operation) {
       if (!session) throw new Error('No RTC session.');
-      key(input.idempotencyKey);
       try { return await session.close(settings(input, operation)); }
       finally { publishState(); for (const detach of listeners) detach(); listeners.clear(); }
-      // SDK close stops local media and disconnects; it sends no revoke. A failure
-      // remains visible and the original session stays available for another close.
+      // SDK close stops local media and disconnects; it sends no revoke. A cleanup
+      // failure remains visible, and another close answers the first failure again.
     },
   });
 }

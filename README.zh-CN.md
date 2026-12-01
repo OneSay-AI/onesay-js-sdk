@@ -14,16 +14,16 @@
 | --- | --- |
 | 语音任务 | Realtime WebSocket传输，提供带类型的事件和错误、确认、积压与重放，以及有上限的重连 |
 | 音频 | 发送你已经采集好的PCM16LE音频；转换工具处理你提供的采样缓冲区 |
-| RTC会话 | 加入房间，发布麦克风，接收音频，刷新和关闭会话 |
-| RTC RPC和数据轨道 | 在房间里进行明确的RPC调用和使用数据轨道的代码。OneSay服务端目前报告数据包和数据轨道尚未提供，RPC在这种情况下的表现我还没有验证 |
+| RTC会话 | 加入房间，按加入令牌权限直接发布浏览器麦克风，接收音频，本地按对端静音或限制订阅权限，可选声明协议2+并在连接时一并准入麦克风，以及关闭会话 |
+| RTC数据、流、RPC和数据轨道 | 按加入令牌的`canPublishData`权限通过媒体连接直接收发房间数据包、文本与字节流、对端RPC和命名数据轨道，无需额外服务端调用 |
 | AI Agent | 在房间里创建、读取和停止Agent |
-| 中枢API | 环境选择、Token提供器认证和有上限的请求 |
+| 中枢API | 环境选择、Token提供器认证、可选接口协议声明和有上限的请求 |
 
 ## 环境要求
 
 - **Node.js 22.12或更高版本。** 我用Node.js 24测试。语音任务和RTC使用全局`WebSocket`，Node.js 22及以上版本提供这个对象。
 - **ES模块或CommonJS。** 这个包以ES模块构建，两种方式都能加载：在ES模块中用`import`导入，或在CommonJS中用`require("@onesay/sdk")`（Node.js 22.12及以上版本会通过`require`加载ES模块构建）。下面的快速入门用到顶层`await`，这需要ES模块（在`package.json`中设置`"type": "module"`，或使用`.mjs`或`.mts`文件）；在CommonJS文件中，请把这些代码放进一个`async`函数。TypeScript在`moduleResolution`为`nodenext`、`bundler`或`node10`时都能解析这个包的类型。通过`require`加载ES模块需要Node.js 20.19或22.12及以上版本（我只在Node.js 24上测试过）；在CommonJS项目中使用TypeScript的`--module nodenext`需要TypeScript 5.8及以上版本。
-- **浏览器：** 这个包自带的测试在Node.js中运行。这个版本的文件还在Chrome中做过本地测试，没有在其他浏览器中运行过。`examples/rtc-browser`还没有运行过。
+- **浏览器：** 这个包自带的测试在Node.js中运行。`examples/rtc-browser`尚未按发布形态在浏览器中运行过。
 - **OneSay账号和项目，以及OneSay提供给你的中枢API和Realtime地址。** 请把它们传给`setCustomEndpoints`，并使用`environment: "custom"`。生产环境目前尚未开放。
 
 ## 安装
@@ -31,7 +31,7 @@
 **这个仓库是私有的**。访问权限由OneSay提供，`npm install`会通过HTTPS用你的Git凭据获取它，这些凭据必须具备该权限（例如在Git凭据助手中保存的GitHub个人访问Token）。
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.12
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.13
 ```
 
 npm更短的`github:OneSay-AI/onesay-js-sdk`写法通过SSH获取，需要在你的GitHub账号上配置SSH密钥。

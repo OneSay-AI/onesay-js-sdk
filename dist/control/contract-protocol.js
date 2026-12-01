@@ -1,0 +1,69 @@
+import { OneSayError } from "../errors/onesay-error.js";
+/** Request header declaring the caller's contract protocol digest on admitting operations. */
+export const CONTRACT_PROTOCOL_HEADER = "OneSay-Registry-Digest";
+/** Frozen contract protocol identities selectable by callers opting into a newer protocol view. */
+export const CONTRACT_PROTOCOL_IDENTITIES = Object.freeze({
+    1: "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf",
+    2: "c372c6fc5dab8ed24436d6fcb6585f4d12ff4dd9ba5a94e9e7f466847194c959",
+    3: "c9b916e050fc3a91e086ee2b8ea6dc49d5ca6fe5dc70eb66422df07750f17cbe",
+    4: "7b6208391d017afd946df1f141590365c6c8f66d178eefdda04bf5f0ea257f72",
+});
+/** Released SDK operations that admit the OneSay-Registry-Digest protocol declaration header. */
+export const CONTRACT_PROTOCOL_DECLARATION_OPERATIONS = new Set([
+    "createConsentRequest",
+    "createDelegation",
+    "createRTCConnection",
+    "decideConsentRequest",
+    "getConsentRequest",
+]);
+const PROTOCOL_BY_DIGEST = new Map(Object.entries(CONTRACT_PROTOCOL_IDENTITIES).map(([version, digest]) => [
+    digest,
+    Number(version),
+]));
+function invalidProtocol(message) {
+    throw new OneSayError("message_invalid", message, { retryable: false });
+}
+/** Returns the frozen 64-hex registry digest for a supported contract protocol version. */
+export function contractProtocolIdentity(protocol) {
+    if (typeof protocol !== "number" || !Number.isSafeInteger(protocol) || !Object.hasOwn(CONTRACT_PROTOCOL_IDENTITIES, protocol)) {
+        invalidProtocol("Unsupported OneSay contract protocol version.");
+    }
+    return CONTRACT_PROTOCOL_IDENTITIES[protocol];
+}
+/**
+ * Resolves an optional contract protocol declaration. When neither option is
+ * supplied, returns null so requests preserve default protocol 1 behavior.
+ */
+export function resolveContractProtocolDeclaration(options) {
+    if (options === undefined)
+        return null;
+    if (options === null || typeof options !== "object" || Array.isArray(options)) {
+        invalidProtocol("Invalid OneSay contract protocol options.");
+    }
+    const hasProtocol = options.contractProtocol !== undefined;
+    const hasDigest = options.registryDigest !== undefined;
+    if (!hasProtocol && !hasDigest)
+        return null;
+    let protocol;
+    let registryDigest;
+    if (hasProtocol) {
+        registryDigest = contractProtocolIdentity(options.contractProtocol);
+        protocol = options.contractProtocol;
+    }
+    if (hasDigest) {
+        const raw = options.registryDigest;
+        if (typeof raw !== "string" || !/^[a-f0-9]{64}(?![\s\S])/.test(raw)) {
+            invalidProtocol("Invalid OneSay contract protocol registryDigest.");
+        }
+        const matched = PROTOCOL_BY_DIGEST.get(raw);
+        if (matched === undefined) {
+            invalidProtocol("Unknown OneSay contract protocol registryDigest.");
+        }
+        if (protocol !== undefined && matched !== protocol) {
+            invalidProtocol("contractProtocol and registryDigest refer to different contract protocols.");
+        }
+        protocol = matched;
+        registryDigest = raw;
+    }
+    return Object.freeze({ protocol: protocol, registryDigest: registryDigest });
+}

@@ -4,13 +4,13 @@
 
 本指南把浏览器连接到房间，发布麦克风，启动AI Agent并播放它的声音。
 
-**当前状态。** 下面的代码按顺序展示这些调用。它还没有按原样运行过，请把它看作一次通话的大致结构，而不是经过测试的示例。同样的调用用这个版本在Chrome中做过本地测试（见发布说明）。
+**当前状态。** 下面的代码按顺序展示这些调用。它还没有用本版本按原样在浏览器中运行过，请把它看作一次通话的大致结构，而不是经过测试的示例。
 
 ## 准备工作
 
 - OneSay账号和项目，并有Agent额度，以及OneSay提供给你的中枢API和Realtime地址。
 - 已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取，绝不能是API密钥（见[README](../README.zh-CN.md#快速入门)）。浏览器绝不能持有平台密钥。目前还不支持在你自己的页面上登录，请随账号向OneSay咨询。
-- 通过控制台或API创建的房间、AppSession和麦克风的音频源。
+- 通过控制台或API创建的房间、AppSession（如在连接时通过协议2准入麦克风，创建AppSession时传入`registry_digest: contractProtocolIdentity(2)`）和麦克风的音频源。
 
 ## 1. 创建客户端
 
@@ -21,6 +21,7 @@ setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl })
 
 const client = new OneSayClient({
   environment: "custom",
+  contractProtocol: 2,
   tokenProvider: async () => fetchTokenFromYourServer(),
 });
 ```
@@ -33,23 +34,28 @@ const client = new OneSayClient({
 const session = await client.rtc.connect({
   roomId,
   appSessionId,
+  microphoneSourceId: sourceId,
   idempotencyKey: connectionRequestKey,
   timeoutMs: 15000,
 });
 
-const microphone = await session.audio.publishMicrophone({ sourceId });
+const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-`publishMicrophone`会先请求当前的发布权限，然后才使用浏览器的麦克风。
+使用`contractProtocol: 2`和`microphoneSourceId`时，连接准入会在加入时一并覆盖麦克风，并在`session.microphonePublicationId`上返回它的ID。如果`connect`要求对带`microphone_source_id`的协议2 `rtc.connection.create`进行用户同意确认，请使用带`contractProtocol: 2`的`createProtocolConsentRequest`和`decideProtocolConsentRequest`完成确认，然后用同一个Key重试。随后`publishLocalMicrophone()`直接采集并发布浏览器麦克风，无需额外服务端请求。（对于协议1的AppSession，请省略`contractProtocol`和`microphoneSourceId`，并改用已弃用的`session.audio.publishMicrophone({ sourceId })`。）
 
 ## 3. 启动Agent
 
 ```ts
+if (!session.microphonePublicationId) {
+  throw new Error("Connection admission did not return a microphonePublicationId.");
+}
+
 const agent = await client.rtc.agents.create({
   roomId,
   appSessionId,
   mode: "realtime",
-  publicationIds: [microphone.publication.publicationId],
+  publicationIds: [session.microphonePublicationId],
   maxDurationSeconds: 120,
   idempotencyKey: agentCreateKey,
 });
@@ -70,6 +76,7 @@ await session.audio.enablePlayback();
 ## 5. 停止和关闭
 
 ```ts
+await microphone.stop();
 await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: agentStopKey });
 await session.close();
 ```
@@ -83,9 +90,9 @@ await session.close();
 | 要求用户同意的错误 | 完成用户同意确认，然后重试 |
 | `connect`返回`grant_missing`（403）或`room_closed`（409） | 服务器拒绝了加入，或者房间已经不存在。不要重试，请先重新申请授权 |
 | `connect`返回可重试的`client_network_unavailable`，带`resourceId` | 连不上网络或服务器。新的连接要使用新的Key，并撤销之前的准入或让它过期 |
-| `publishMicrophone`返回`client_permission_denied`或`client_device_not_found` | 麦克风被拒绝，或者没有麦克风。在用户改变这一点之前不要重试 |
-| `publishMicrophone`返回可重试的`resource_busy` | 麦克风被其他采集占用。SDK不会抢占它 |
-| `publishMicrophone`返回可重试的`client_audio_capture_failed` | 由于其他原因无法开始采集，例如`deviceId`指定的麦克风已经不在了 |
+| `publishLocalMicrophone`返回`client_permission_denied`或`client_device_not_found` | 麦克风被拒绝，或者没有麦克风。在用户改变这一点之前不要重试 |
+| `publishLocalMicrophone`返回可重试的`resource_busy` | 麦克风被其他采集占用。SDK不会抢占它 |
+| `publishLocalMicrophone`返回可重试的`client_audio_capture_failed` | 由于其他原因无法开始采集，例如`deviceId`指定的麦克风已经不在了 |
 
 ## 下一步
 

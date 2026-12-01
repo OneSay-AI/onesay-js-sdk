@@ -5,6 +5,7 @@ import type { AudioPublicationHandle, PacketParticipantHandle, PlaybackHandle, R
 import { OneSayError } from "../errors/onesay-error.ts";
 import { projectConnectionQuality } from "./quality.ts";
 import { joinTokenSubscribes } from "./join-grant-view.ts";
+import type { RTCPeerId } from "./stock-data-types.ts";
 
 // Internal dependency adapter. The public SDK does not export a native Room;
 // current OneSay admission and business projections belong to the RTC facade.
@@ -128,6 +129,42 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
   const playback = new WeakMap<RemoteTrack, PlaybackHandle>();
   const dataPublications = new WeakMap<RemoteDataTrack, { sender: PacketParticipantHandle; sid: string; value: DataPublicationHandle }>();
   const packetParticipants = new WeakMap<Participant, { sid: string; handle: PacketParticipantHandle }>();
+  let nextPeerSeq = 0;
+  const peerIds = new WeakMap<RemoteParticipant, { sid: string; id: RTCPeerId }>();
+  const peersById = new Map<RTCPeerId, { participant: RemoteParticipant; sid: string; identity: string }>();
+  const peerIdFor = (participant: RemoteParticipant, fallbackIdentity = ""): RTCPeerId => {
+    const sid = typeof participant.sid === "string" ? participant.sid : "";
+    const identity = typeof participant.identity === "string" ? participant.identity : fallbackIdentity;
+    let entry = peerIds.get(participant);
+    if (!entry || entry.sid !== sid) {
+      if (entry) peersById.delete(entry.id);
+      const id: RTCPeerId = `peer_${++nextPeerSeq}`;
+      entry = { sid, id };
+      peerIds.set(participant, entry);
+      if (identity) peersById.set(id, { participant, sid, identity });
+    } else if (identity && !peersById.has(entry.id)) {
+      peersById.set(entry.id, { participant, sid, identity });
+    }
+    return entry.id;
+  };
+  const prunePeers = () => {
+    for (const [id, entry] of peersById) {
+      const current = room.remoteParticipants.get(entry.identity);
+      const currentSid = typeof current?.sid === "string" ? current.sid : "";
+      if (current !== entry.participant || currentSid !== entry.sid) peersById.delete(id);
+    }
+  };
+  const resolvePeerIdentity = (peer: RTCPeerId): string | undefined => {
+    const entry = peersById.get(peer);
+    if (!entry) return undefined;
+    const current = room.remoteParticipants.get(entry.identity);
+    const currentSid = typeof current?.sid === "string" ? current.sid : "";
+    if (current !== entry.participant || currentSid !== entry.sid) {
+      peersById.delete(peer);
+      return undefined;
+    }
+    return entry.identity;
+  };
   const packetHandle = (participant: Participant): PacketParticipantHandle => {
     let value = packetParticipants.get(participant);
     // Upstream may update an existing Participant object in place. A new SID
@@ -140,7 +177,7 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
   };
   const eventName = (event: RuntimeEvent) => sdk.RoomEvent[event];
   const streamOptions = (options: RuntimeStreamOptions) => ({ topic: options.topic,
-    destinationIdentities: options.identities, totalSize: options.totalBytes,
+    ...(options.identities === undefined ? {} : { destinationIdentities: options.identities }), totalSize: options.totalBytes,
     mimeType: options.mimeType, name: options.name, compress: false });
   const writerHandle = <T>(writer: RuntimeStreamWriter<T>): RuntimeStreamWriter<T> => Object.freeze({
     async write(value: T) { await writer.write(value); }, async close() { await writer.close(); },
@@ -150,7 +187,7 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
     const participant = room.remoteParticipants.get(identity);
     if (!participant || participant.identity !== identity) return undefined;
     const info = reader.info;
-    return Object.freeze({ sender: packetHandle(participant), info: Object.freeze({ id: info.id, topic: info.topic,
+    return Object.freeze({ sender: packetHandle(participant), peerId: peerIdFor(participant, identity), info: Object.freeze({ id: info.id, topic: info.topic,
       mimeType: info.mimeType, ...(info.size === undefined ? {} : { totalBytes: info.size }),
       ...(info.name === undefined ? {} : { name: info.name }) }),
       iterate: (signal: AbortSignal) => {
@@ -191,9 +228,15 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
       catch (error) { throw Object.freeze({ failure: sdk.MediaDeviceFailure.getFailure(error) ?? "Other" }); }
       return Object.freeze({
         stop: () => track.stop(),
-        // Match the admitted audio/opus profile. Upstream RED defaults on, but
+        // Match the audio/opus profile. Upstream RED defaults on, but
         // audio/red is not a declared OneSay publication codec.
-        async publish(bindingName: string) { await room.localParticipant.publishTrack(track, { source: sdk.Track.Source.Microphone, name: bindingName, red: false }); },
+        async publish(bindingName?: string) {
+          await room.localParticipant.publishTrack(track, {
+            source: sdk.Track.Source.Microphone,
+            ...(bindingName === undefined ? {} : { name: bindingName }),
+            red: false,
+          });
+        },
         async unpublish() { await room.localParticipant.unpublishTrack(track, true); },
         async mute() { await track.mute(); },
         async unmute() { await track.unmute(); },
@@ -265,9 +308,44 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
     remoteAudioPublications() {
       return [...room.remoteParticipants.keys()].flatMap(identity => this.audioPublications(identity));
     },
+    listPeers() {
+      if (sdk.ConnectionState?.Disconnected !== undefined && room.state === sdk.ConnectionState.Disconnected) return Object.freeze([]);
+      prunePeers();
+      return Object.freeze([...room.remoteParticipants.entries()].map(([identity, participant]) => peerIdFor(participant, identity)));
+    },
+    onPeersChanged(listener: () => void) {
+      const changed = () => { prunePeers(); listener(); };
+      const events = [
+        sdk.RoomEvent?.ParticipantConnected,
+        sdk.RoomEvent?.ParticipantDisconnected,
+        sdk.RoomEvent?.Reconnected,
+        sdk.RoomEvent?.Disconnected,
+        sdk.RoomEvent?.Moved,
+      ].filter((value): value is NonNullable<typeof value> => value !== undefined);
+      for (const event of events) room.on(event, changed);
+      return () => { for (const event of events) room.off(event, changed); };
+    },
+    resolvePeerIdentity,
+    peerAudioPublications(peer: RTCPeerId) {
+      const identity = resolvePeerIdentity(peer);
+      return identity === undefined ? [] : this.audioPublications(identity);
+    },
+    setTrackSubscriptionPermissions(allParticipantsAllowed: boolean, allowedPeers?: readonly RTCPeerId[]) {
+      const permissions: Array<{ participantIdentity: string; allowAll: boolean }> = [];
+      if (allowedPeers !== undefined) {
+        for (const peer of allowedPeers) {
+          const identity = resolvePeerIdentity(peer);
+          if (identity === undefined) return false;
+          permissions.push({ participantIdentity: identity, allowAll: true });
+        }
+      }
+      room.localParticipant.setTrackSubscriptionPermissions(allParticipantsAllowed, permissions);
+      return true;
+    },
     audioPublications(publisherIdentity: string) {
       const participant = room.remoteParticipants.get(publisherIdentity);
       if (!participant) return [];
+      const peerId = peerIdFor(participant, publisherIdentity);
       return [...participant.audioTrackPublications.values()].filter(item => item.kind === "audio").map(item => {
         const sender = packetHandle(participant);
         let existing = publications.get(item);
@@ -275,6 +353,7 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
           const sid = participant.sid, publicationSid = item.trackSid, bindingName = item.trackName;
           const handle: AudioPublicationHandle = Object.freeze({
             get bindingName() { return item.trackName; },
+            get peerId() { return peerId; },
             get fromAgent() { return sdk.ParticipantKind?.AGENT !== undefined && participant.kind === sdk.ParticipantKind.AGENT; },
             get agentState() {
               // Native attributes are untrusted UI observations. Match the
@@ -330,12 +409,14 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
     dataPublications(publisherIdentity: string) {
       const participant = room.remoteParticipants.get(publisherIdentity);
       if (!participant) return [];
+      const peerId = peerIdFor(participant, publisherIdentity);
       return [...participant.dataTracks.values()].filter(track => !track.info.usesE2ee).map(track => {
         const sender = packetHandle(participant);
         let existing = dataPublications.get(track);
         if (!existing || existing.sender !== sender || existing.sid !== track.info.sid) {
           const value: DataPublicationHandle = Object.freeze({
             get bindingName() { return track.info.name; },
+            get peerId() { return peerId; },
             subscribe(signal: AbortSignal, bufferSize: number) {
               const reader = track.subscribe({ signal, bufferSize }).getReader();
               let released = false;
@@ -353,6 +434,9 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
         return existing.value;
       });
     },
+    remoteDataPublications() {
+      return [...room.remoteParticipants.keys()].flatMap(identity => this.dataPublications(identity));
+    },
     startAudio: () => room.startAudio(),
     get canPlaybackAudio() { return room.canPlaybackAudio; },
     packetIdentity: () => room.localParticipant.identity,
@@ -365,13 +449,20 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
       // upstream-owned. Promise completion is handoff, not delivery or receipt.
       return room.localParticipant.publishData(payload, { topic, destinationIdentities: identities, reliable });
     },
+    sendRoomPacket(payload: Uint8Array<ArrayBuffer>, topic: string, reliable: boolean, identities?: string[]) {
+      return room.localParticipant.publishData(payload, {
+        topic,
+        reliable,
+        ...(identities === undefined ? {} : { destinationIdentities: identities }),
+      });
+    },
     onPacket(listener: (packet: RuntimePacket) => void) {
       const receive = (payload: Uint8Array, participant?: RemoteParticipant, kind?: DataPacket_Kind, topic?: string) => {
         // LiveKit supplies the actual participant from its normalized sender.
         // Never infer identity from payload bytes, metadata or a missing sender.
         if (!participant || room.remoteParticipants.get(participant.identity) !== participant ||
             (kind !== sdk.DataPacket_Kind.RELIABLE && kind !== sdk.DataPacket_Kind.LOSSY)) return;
-        listener({ payload, sender: packetHandle(participant), topic, reliable: kind === sdk.DataPacket_Kind.RELIABLE });
+        listener({ payload, sender: packetHandle(participant), peerId: peerIdFor(participant, participant.identity), topic, reliable: kind === sdk.DataPacket_Kind.RELIABLE });
       };
       room.on(sdk.RoomEvent.DataReceived, receive);
       return () => { room.off(sdk.RoomEvent.DataReceived, receive); };
@@ -414,7 +505,7 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
         try {
           const participant = room.remoteParticipants.get(request.callerIdentity);
           if (!participant || participant.identity !== request.callerIdentity) throw new Error("Unavailable caller");
-          return await handler({ sender: packetHandle(participant), payload: request.payload, timeoutMs: request.responseTimeout });
+          return await handler({ sender: packetHandle(participant), peerId: peerIdFor(participant, request.callerIdentity), payload: request.payload, timeoutMs: request.responseTimeout });
         } catch {
           // Native error serialization must never carry application exceptions,
           // caller identities, request IDs or SDK private state back to a peer.

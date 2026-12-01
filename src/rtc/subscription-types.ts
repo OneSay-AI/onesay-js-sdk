@@ -1,5 +1,13 @@
 import type { RTCSubscribedAgentState } from "./subscribed-agent-state.ts";
 import type { RTCMutationOptions, RTCOperationOptions } from "./client.ts";
+import type { RTCPeerId } from "./stock-data-types.ts";
+
+export type RTCTrackSubscriptionPermissionsOptions = {
+  /** When true, every participant in the Room may subscribe to this participant's published tracks. */
+  allowAll: boolean;
+  /** Explicit peers permitted to subscribe to this participant's published tracks when allowAll is false. */
+  allowedPeers?: readonly RTCPeerId[];
+};
 
 /** Accepted server intent. Playback does not advance effectivePolicyVersion. */
 export type RTCSubscriptionPolicy = Readonly<{
@@ -18,6 +26,7 @@ export type RTCSetSubscriptionsOptions = RTCMutationOptions & {
   expectedPolicyVersion: number;
 };
 export interface RTCAudioSubscriptions {
+  /** @deprecated Use default autoSubscribe and setPeerSubscribed() for local per-peer control with zero Control calls. */
   readonly subscriptionPolicy: RTCSubscriptionPolicy | null;
   /** Local browser observation for UX only, never a permission. */
   readonly playbackEnabled: boolean;
@@ -31,7 +40,12 @@ export interface RTCAudioSubscriptions {
   /** Changes only; read agentStates initially. At most32 listeners, one native
    * observer, coalesced microtask delivery. Session close releases observers. */
   onAgentStatesChanged(listener: (states: readonly RTCSubscribedAgentState[]) => void): () => void;
-  /** Where the join token carries canSubscribe, LiveKit subscribes everything at the join; after an accepted call, of the other participants
+  /** Enables or disables local subscription to one remote peer's audio tracks directly on the media runtime (zero Control calls). */
+  setPeerSubscribed(peer: RTCPeerId, subscribed: boolean): void;
+  /** Controls which peers may subscribe to this participant's published tracks directly on the media runtime (zero Control calls). */
+  setTrackSubscriptionPermissions(options: RTCTrackSubscriptionPermissionsOptions): void;
+  /** @deprecated Use default autoSubscribe and setPeerSubscribed() for local subscription control with zero Control calls.
+   * Where the join token carries canSubscribe, LiveKit subscribes everything at the join; after an accepted call, of the other participants
    * only what was named is received, and an Agent's audio is not affected. Where it does not, only the publications the
    * server accepted are received; it does not accept the publication of an Agent started in the Room today. Pass your own idempotencyKey: after a
    * lost answer, repeat the call at once with the same key and version (answered for about 45 seconds, 60 for an empty set); later, use a new key and

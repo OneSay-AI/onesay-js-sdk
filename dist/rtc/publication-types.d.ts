@@ -19,6 +19,17 @@ export type RTCPublication = Readonly<{
     startedAt: string | null;
     endedAt: string | null;
 }>;
+export type RTCMicrophoneOptions = RTCOperationOptions & {
+    /** Optional exact browser audio input deviceId (never falls back silently). */
+    deviceId?: string;
+};
+export interface RTCLocalMicrophone {
+    readonly state: "publishing" | "muted" | "stopped";
+    mute(options?: RTCOperationOptions): Promise<void>;
+    unmute(options?: RTCOperationOptions): Promise<void>;
+    /** Stops local capture and unpublishes directly on the media runtime with zero Control calls. */
+    stop(options?: RTCOperationOptions): Promise<void>;
+}
 export type RTCPublishMicrophoneOptions = RTCMutationOptions & {
     sourceId: string;
     deviceId?: string;
@@ -32,5 +43,8 @@ export interface RTCAudioPublication {
     end(options?: RTCMutationOptions): Promise<RTCPublication>;
 }
 export interface RTCAudioSession extends RTCAudioSubscriptions {
+    /** Publishes the browser microphone directly under the join token's grant with zero Control calls. */
+    publishLocalMicrophone(options?: RTCMicrophoneOptions): Promise<RTCLocalMicrophone>;
+    /** @deprecated Use publishLocalMicrophone() for zero-Control-call microphone publishing under join-token grants. */
     publishMicrophone(options: RTCPublishMicrophoneOptions): Promise<RTCAudioPublication>;
 }

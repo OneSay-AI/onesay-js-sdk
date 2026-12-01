@@ -35,9 +35,11 @@ const sample = createRTCExample(client, show, state => {
   byId('connection-state').textContent = JSON.stringify(state, null, 2);
 }, { environment: options.environment, auth: { tokenProvider: options.tokenProvider }, registryDigest: SPEC_SHA256,
   consent: { normalizeConsentAction, createConsentRequest, decideConsentRequest } });
-const operations = Object.freeze(['currentUser', 'prepareConsent', 'decideConsent', 'createRoom', 'createAppSession', 'connect', 'publishMicrophone', 'mute', 'unmute', 'endMicrophone', 'subscriptions',
-  'enablePlayback', 'packetPolicy', 'sendPacket', 'receivePackets', 'sendText', 'sendBytes', 'receiveStreams', 'registerRPC', 'callRPC',
-  'publishData', 'pushData', 'endData', 'nextDataFrame', 'createAgent', 'getAgent', 'stopAgent', 'close']);
+const operations = Object.freeze(['currentUser', 'prepareConsent', 'decideConsent', 'createRoom', 'createAppSession', 'connect',
+  'publishLocalMicrophone', 'mute', 'unmute', 'stopLocalMicrophone', 'listPeers', 'watchPeers', 'setPeerSubscribed',
+  'setTrackSubscriptionPermissions', 'enablePlayback', 'sendData', 'receiveData', 'sendText', 'sendBytes', 'receiveStreams',
+  'registerRPC', 'callRPC', 'publishDataTrack', 'pushDataTrack', 'stopDataTrack', 'listDataTracks', 'watchDataTracks',
+  'nextDataTrackFrame', 'createAgent', 'getAgent', 'stopAgent', 'close']);
 for (const operation of operations) {
   const button = document.createElement('button'); button.type = 'button'; button.textContent = operation;
   button.addEventListener('click', () => {

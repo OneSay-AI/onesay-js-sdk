@@ -42,6 +42,7 @@ export function createAudioSubscriptions(context) {
     // ended, which needs no material, and who is named and was not selected before is not played.
     let held = false;
     const refused = new WeakSet();
+    const mutedPeers = new Set();
     const live = () => !disposed && !context.closed() && expires > Date.now();
     const checkInitialUse = () => {
         if (!live() || firstUseExpires <= Date.now())
@@ -255,7 +256,8 @@ export function createAudioSubscriptions(context) {
         const keep = chosen ? named() : undefined;
         const present = new Set();
         for (const publication of room.remoteAudioPublications()) {
-            if (selectedByPolicy.has(publication) || (keep && (held || !keep.has(publication)) && publication.fromAgent !== true))
+            if (selectedByPolicy.has(publication) || (publication.peerId && mutedPeers.has(publication.peerId)) ||
+                (keep && (held || !keep.has(publication)) && publication.fromAgent !== true))
                 continue;
             const track = publication.playback;
             if (!track)
@@ -356,6 +358,67 @@ export function createAudioSubscriptions(context) {
         get agentStates() { return agentStates.current; },
         onAgentStatesChanged: agentStates.subscribe,
         get playbackEnabled() { return !disposed && !context.closed() && wantedPlayback && room.canPlaybackAudio; },
+        setPeerSubscribed(peer, subscribed) {
+            if (disposed || context.closed())
+                throw invalid("RTC connection is closed.");
+            if (typeof peer !== "string" || !peer.length || peer.length > 64 || typeof subscribed !== "boolean") {
+                throw invalid("Invalid peer subscription options.");
+            }
+            const pubs = room.peerAudioPublications?.(peer) ?? [];
+            if (pubs.length === 0 && room.resolvePeerIdentity?.(peer) === undefined) {
+                throw invalid("Target peer is not connected to this Room.");
+            }
+            if (!subscribed) {
+                mutedPeers.add(peer);
+                for (const publication of pubs) {
+                    const entry = granted.get(publication);
+                    if (entry) {
+                        granted.delete(publication);
+                        try {
+                            entry.element.pause();
+                        }
+                        catch { /* continue */ }
+                        try {
+                            entry.track.detach(entry.element);
+                        }
+                        catch { /* continue */ }
+                        try {
+                            entry.element.srcObject = null;
+                        }
+                        catch { /* continue */ }
+                        try {
+                            entry.element.remove();
+                        }
+                        catch { /* continue */ }
+                    }
+                    publication.subscribe(false);
+                }
+            }
+            else {
+                mutedPeers.delete(peer);
+                for (const publication of pubs) {
+                    refused.delete(publication);
+                    publication.subscribe(true);
+                }
+                reconcileGranted();
+            }
+        },
+        setTrackSubscriptionPermissions(options) {
+            if (disposed || context.closed())
+                throw invalid("RTC connection is closed.");
+            if (!options || typeof options !== "object" || Array.isArray(options) || typeof options.allowAll !== "boolean" ||
+                (options.allowedPeers !== undefined && (!Array.isArray(options.allowedPeers) || options.allowedPeers.length > 64 ||
+                    options.allowedPeers.some(peer => typeof peer !== "string" || !peer.length || peer.length > 64) ||
+                    new Set(options.allowedPeers).size !== options.allowedPeers.length))) {
+                throw invalid("Invalid track subscription permission options.");
+            }
+            if (typeof room.setTrackSubscriptionPermissions !== "function") {
+                throw invalid("Subscription permissions are unavailable.");
+            }
+            const ok = room.setTrackSubscriptionPermissions(options.allowAll, options.allowedPeers);
+            if (!ok)
+                throw invalid("One or more target peers are not connected to this Room.");
+        },
         setSubscriptions(input) {
             try {
                 if (disposed || context.closed())
@@ -557,6 +620,7 @@ export function createAudioSubscriptions(context) {
             if (disposed)
                 return;
             disposed = true;
+            mutedPeers.clear();
             agentStates.dispose();
             wantedPlayback = false;
             pending?.scope.cancel();

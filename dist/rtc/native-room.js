@@ -134,6 +134,47 @@ export function adaptNativeRoom(room, sdk) {
     const playback = new WeakMap();
     const dataPublications = new WeakMap();
     const packetParticipants = new WeakMap();
+    let nextPeerSeq = 0;
+    const peerIds = new WeakMap();
+    const peersById = new Map();
+    const peerIdFor = (participant, fallbackIdentity = "") => {
+        const sid = typeof participant.sid === "string" ? participant.sid : "";
+        const identity = typeof participant.identity === "string" ? participant.identity : fallbackIdentity;
+        let entry = peerIds.get(participant);
+        if (!entry || entry.sid !== sid) {
+            if (entry)
+                peersById.delete(entry.id);
+            const id = `peer_${++nextPeerSeq}`;
+            entry = { sid, id };
+            peerIds.set(participant, entry);
+            if (identity)
+                peersById.set(id, { participant, sid, identity });
+        }
+        else if (identity && !peersById.has(entry.id)) {
+            peersById.set(entry.id, { participant, sid, identity });
+        }
+        return entry.id;
+    };
+    const prunePeers = () => {
+        for (const [id, entry] of peersById) {
+            const current = room.remoteParticipants.get(entry.identity);
+            const currentSid = typeof current?.sid === "string" ? current.sid : "";
+            if (current !== entry.participant || currentSid !== entry.sid)
+                peersById.delete(id);
+        }
+    };
+    const resolvePeerIdentity = (peer) => {
+        const entry = peersById.get(peer);
+        if (!entry)
+            return undefined;
+        const current = room.remoteParticipants.get(entry.identity);
+        const currentSid = typeof current?.sid === "string" ? current.sid : "";
+        if (current !== entry.participant || currentSid !== entry.sid) {
+            peersById.delete(peer);
+            return undefined;
+        }
+        return entry.identity;
+    };
     const packetHandle = (participant) => {
         let value = packetParticipants.get(participant);
         // Upstream may update an existing Participant object in place. A new SID
@@ -146,7 +187,7 @@ export function adaptNativeRoom(room, sdk) {
     };
     const eventName = (event) => sdk.RoomEvent[event];
     const streamOptions = (options) => ({ topic: options.topic,
-        destinationIdentities: options.identities, totalSize: options.totalBytes,
+        ...(options.identities === undefined ? {} : { destinationIdentities: options.identities }), totalSize: options.totalBytes,
         mimeType: options.mimeType, name: options.name, compress: false });
     const writerHandle = (writer) => Object.freeze({
         async write(value) { await writer.write(value); }, async close() { await writer.close(); },
@@ -156,7 +197,7 @@ export function adaptNativeRoom(room, sdk) {
         if (!participant || participant.identity !== identity)
             return undefined;
         const info = reader.info;
-        return Object.freeze({ sender: packetHandle(participant), info: Object.freeze({ id: info.id, topic: info.topic,
+        return Object.freeze({ sender: packetHandle(participant), peerId: peerIdFor(participant, identity), info: Object.freeze({ id: info.id, topic: info.topic,
                 mimeType: info.mimeType, ...(info.size === undefined ? {} : { totalBytes: info.size }),
                 ...(info.name === undefined ? {} : { name: info.name }) }),
             iterate: (signal) => {
@@ -203,9 +244,15 @@ export function adaptNativeRoom(room, sdk) {
             }
             return Object.freeze({
                 stop: () => track.stop(),
-                // Match the admitted audio/opus profile. Upstream RED defaults on, but
+                // Match the audio/opus profile. Upstream RED defaults on, but
                 // audio/red is not a declared OneSay publication codec.
-                async publish(bindingName) { await room.localParticipant.publishTrack(track, { source: sdk.Track.Source.Microphone, name: bindingName, red: false }); },
+                async publish(bindingName) {
+                    await room.localParticipant.publishTrack(track, {
+                        source: sdk.Track.Source.Microphone,
+                        ...(bindingName === undefined ? {} : { name: bindingName }),
+                        red: false,
+                    });
+                },
                 async unpublish() { await room.localParticipant.unpublishTrack(track, true); },
                 async mute() { await track.mute(); },
                 async unmute() { await track.unmute(); },
@@ -281,10 +328,49 @@ export function adaptNativeRoom(room, sdk) {
         remoteAudioPublications() {
             return [...room.remoteParticipants.keys()].flatMap(identity => this.audioPublications(identity));
         },
+        listPeers() {
+            if (sdk.ConnectionState?.Disconnected !== undefined && room.state === sdk.ConnectionState.Disconnected)
+                return Object.freeze([]);
+            prunePeers();
+            return Object.freeze([...room.remoteParticipants.entries()].map(([identity, participant]) => peerIdFor(participant, identity)));
+        },
+        onPeersChanged(listener) {
+            const changed = () => { prunePeers(); listener(); };
+            const events = [
+                sdk.RoomEvent?.ParticipantConnected,
+                sdk.RoomEvent?.ParticipantDisconnected,
+                sdk.RoomEvent?.Reconnected,
+                sdk.RoomEvent?.Disconnected,
+                sdk.RoomEvent?.Moved,
+            ].filter((value) => value !== undefined);
+            for (const event of events)
+                room.on(event, changed);
+            return () => { for (const event of events)
+                room.off(event, changed); };
+        },
+        resolvePeerIdentity,
+        peerAudioPublications(peer) {
+            const identity = resolvePeerIdentity(peer);
+            return identity === undefined ? [] : this.audioPublications(identity);
+        },
+        setTrackSubscriptionPermissions(allParticipantsAllowed, allowedPeers) {
+            const permissions = [];
+            if (allowedPeers !== undefined) {
+                for (const peer of allowedPeers) {
+                    const identity = resolvePeerIdentity(peer);
+                    if (identity === undefined)
+                        return false;
+                    permissions.push({ participantIdentity: identity, allowAll: true });
+                }
+            }
+            room.localParticipant.setTrackSubscriptionPermissions(allParticipantsAllowed, permissions);
+            return true;
+        },
         audioPublications(publisherIdentity) {
             const participant = room.remoteParticipants.get(publisherIdentity);
             if (!participant)
                 return [];
+            const peerId = peerIdFor(participant, publisherIdentity);
             return [...participant.audioTrackPublications.values()].filter(item => item.kind === "audio").map(item => {
                 const sender = packetHandle(participant);
                 let existing = publications.get(item);
@@ -292,6 +378,7 @@ export function adaptNativeRoom(room, sdk) {
                     const sid = participant.sid, publicationSid = item.trackSid, bindingName = item.trackName;
                     const handle = Object.freeze({
                         get bindingName() { return item.trackName; },
+                        get peerId() { return peerId; },
                         get fromAgent() { return sdk.ParticipantKind?.AGENT !== undefined && participant.kind === sdk.ParticipantKind.AGENT; },
                         get agentState() {
                             // Native attributes are untrusted UI observations. Match the
@@ -354,12 +441,14 @@ export function adaptNativeRoom(room, sdk) {
             const participant = room.remoteParticipants.get(publisherIdentity);
             if (!participant)
                 return [];
+            const peerId = peerIdFor(participant, publisherIdentity);
             return [...participant.dataTracks.values()].filter(track => !track.info.usesE2ee).map(track => {
                 const sender = packetHandle(participant);
                 let existing = dataPublications.get(track);
                 if (!existing || existing.sender !== sender || existing.sid !== track.info.sid) {
                     const value = Object.freeze({
                         get bindingName() { return track.info.name; },
+                        get peerId() { return peerId; },
                         subscribe(signal, bufferSize) {
                             const reader = track.subscribe({ signal, bufferSize }).getReader();
                             let released = false;
@@ -386,6 +475,9 @@ export function adaptNativeRoom(room, sdk) {
                 return existing.value;
             });
         },
+        remoteDataPublications() {
+            return [...room.remoteParticipants.keys()].flatMap(identity => this.dataPublications(identity));
+        },
         startAudio: () => room.startAudio(),
         get canPlaybackAudio() { return room.canPlaybackAudio; },
         packetIdentity: () => room.localParticipant.identity,
@@ -398,6 +490,13 @@ export function adaptNativeRoom(room, sdk) {
             // upstream-owned. Promise completion is handoff, not delivery or receipt.
             return room.localParticipant.publishData(payload, { topic, destinationIdentities: identities, reliable });
         },
+        sendRoomPacket(payload, topic, reliable, identities) {
+            return room.localParticipant.publishData(payload, {
+                topic,
+                reliable,
+                ...(identities === undefined ? {} : { destinationIdentities: identities }),
+            });
+        },
         onPacket(listener) {
             const receive = (payload, participant, kind, topic) => {
                 // LiveKit supplies the actual participant from its normalized sender.
@@ -405,7 +504,7 @@ export function adaptNativeRoom(room, sdk) {
                 if (!participant || room.remoteParticipants.get(participant.identity) !== participant ||
                     (kind !== sdk.DataPacket_Kind.RELIABLE && kind !== sdk.DataPacket_Kind.LOSSY))
                     return;
-                listener({ payload, sender: packetHandle(participant), topic, reliable: kind === sdk.DataPacket_Kind.RELIABLE });
+                listener({ payload, sender: packetHandle(participant), peerId: peerIdFor(participant, participant.identity), topic, reliable: kind === sdk.DataPacket_Kind.RELIABLE });
             };
             room.on(sdk.RoomEvent.DataReceived, receive);
             return () => { room.off(sdk.RoomEvent.DataReceived, receive); };
@@ -451,7 +550,7 @@ export function adaptNativeRoom(room, sdk) {
                     const participant = room.remoteParticipants.get(request.callerIdentity);
                     if (!participant || participant.identity !== request.callerIdentity)
                         throw new Error("Unavailable caller");
-                    return await handler({ sender: packetHandle(participant), payload: request.payload, timeoutMs: request.responseTimeout });
+                    return await handler({ sender: packetHandle(participant), peerId: peerIdFor(participant, request.callerIdentity), payload: request.payload, timeoutMs: request.responseTimeout });
                 }
                 catch {
                     // Native error serialization must never carry application exceptions,

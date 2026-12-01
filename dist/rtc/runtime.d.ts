@@ -1,9 +1,10 @@
 import type { RTCSubscribedAgentStateValue } from "./subscribed-agent-state.ts";
 import type { RTCConnectionQuality } from "./quality.ts";
+import type { RTCPeerId } from "./stock-data-types.ts";
 export type RuntimeEvent = "Reconnecting" | "Reconnected" | "Disconnected" | "SignalReconnecting" | "TrackPublished" | "TrackUnpublished" | "TrackSubscribed" | "TrackUnsubscribed" | "ParticipantDisconnected" | "DataTrackPublished" | "DataTrackUnpublished";
 export interface MicrophoneHandle {
     stop(): void;
-    publish(bindingName: string): Promise<void>;
+    publish(bindingName?: string): Promise<void>;
     unpublish(): Promise<void>;
     mute(): Promise<void>;
     unmute(): Promise<void>;
@@ -14,6 +15,7 @@ export interface PlaybackHandle {
 }
 export interface AudioPublicationHandle {
     readonly bindingName: string;
+    readonly peerId?: RTCPeerId;
     readonly agentState: RTCSubscribedAgentStateValue;
     /** The publisher's kind is LiveKit's AGENT, as the server issued it (never a name, an attribute or metadata). Absent or unread: not an Agent. */
     readonly fromAgent?: boolean;
@@ -31,6 +33,7 @@ export interface LocalDataTrackHandle {
 }
 export interface DataPublicationHandle {
     readonly bindingName: string;
+    readonly peerId?: RTCPeerId;
     subscribe(signal: AbortSignal, bufferSize: number): AsyncIterator<RuntimeDataFrame>;
 }
 /** Private identity by object equality, never an upstream object or authority. */
@@ -40,12 +43,13 @@ export interface PacketParticipantHandle {
 export interface RuntimePacket {
     readonly payload: Uint8Array;
     readonly sender: PacketParticipantHandle;
+    readonly peerId?: RTCPeerId;
     readonly topic: string | undefined;
     readonly reliable: boolean;
 }
 export type RuntimeStreamOptions = {
     topic: string;
-    identities: string[];
+    identities?: string[];
     totalBytes?: number;
     mimeType?: string;
     name?: string;
@@ -56,6 +60,7 @@ export type RuntimeStreamWriter<T> = {
 };
 export type RuntimeStreamReader<T> = {
     readonly sender: PacketParticipantHandle;
+    readonly peerId?: RTCPeerId;
     readonly info: {
         id: string;
         topic: string;
@@ -90,6 +95,7 @@ export type RuntimePresence = {
 };
 export type RuntimeRPCRequest = {
     readonly sender: PacketParticipantHandle;
+    readonly peerId?: RTCPeerId;
     readonly payload: string;
     readonly timeoutMs: number;
 };
@@ -108,6 +114,13 @@ export interface RTCRuntime {
     audioPublications(publisherIdentity: string): readonly AudioPublicationHandle[];
     /** Every remote participant's audio publications: what a join token with canSubscribe plays. */
     remoteAudioPublications(): readonly AudioPublicationHandle[];
+    /** Opaque session-scoped handles for currently connected remote peers. */
+    listPeers?(): readonly RTCPeerId[];
+    onPeersChanged?(listener: () => void): () => void;
+    /** Resolves a live opaque peer handle to its private room identity inside the runtime boundary. */
+    resolvePeerIdentity?(peer: RTCPeerId): string | undefined;
+    peerAudioPublications?(peer: RTCPeerId): readonly AudioPublicationHandle[];
+    setTrackSubscriptionPermissions?(allParticipantsAllowed: boolean, allowedPeers?: readonly RTCPeerId[]): boolean;
     onAgentStateChanged(listener: () => void): () => void;
     presence(): RuntimePresence;
     /** True while the native Room is in its own full reconnect. */
@@ -116,11 +129,13 @@ export interface RTCRuntime {
     onPresenceEvent(listener: (event: RuntimePresenceEvent) => void): () => void;
     publishDataTrack(bindingName: string): Promise<LocalDataTrackHandle>;
     dataPublications(publisherIdentity: string): readonly DataPublicationHandle[];
+    remoteDataPublications?(): readonly DataPublicationHandle[];
     startAudio(): Promise<void>;
     readonly canPlaybackAudio: boolean;
     packetIdentity(): string;
     packetParticipant(identity: string): PacketParticipantHandle | undefined;
     sendPacket(payload: Uint8Array<ArrayBuffer>, topic: string, identities: string[], reliable: boolean): Promise<void>;
+    sendRoomPacket?(payload: Uint8Array<ArrayBuffer>, topic: string, reliable: boolean, identities?: string[]): Promise<void>;
     onPacket(listener: (packet: RuntimePacket) => void): () => void;
     sendText(text: string, options: RuntimeStreamOptions): Promise<void>;
     sendBytes(bytes: Uint8Array<ArrayBuffer>, options: RuntimeStreamOptions): Promise<void>;

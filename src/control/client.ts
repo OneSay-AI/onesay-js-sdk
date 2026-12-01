@@ -2,6 +2,11 @@ import type { BrowserAuthConfig, ServerAuthConfig } from "../auth/token-provider
 import { OneSayError, oneSayErrorFromEnvelope } from "../errors/onesay-error.ts";
 import { validRealtimeTimestamp } from "../realtime/timestamp.ts";
 import {
+  resolveContractProtocolDeclaration,
+  type ContractProtocolDeclaration,
+  type ContractProtocolOptions,
+} from "./contract-protocol.ts";
+import {
   buildBrowserControlRequest,
   buildServerControlRequest,
   buildDeviceProvisioningExchangeRequest,
@@ -21,6 +26,8 @@ export interface ControlExecutionOptions {
   /** Validate success bytes (with their HTTP status) before any lossy JSON decoding. Error envelopes retain their canonical decoder. */
   decodeSuccessBody?: (wire: Uint8Array, status: number) => unknown | Promise<unknown>;
 }
+
+export type ControlClientOptions = ControlExecutionOptions & ContractProtocolOptions;
 
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -177,27 +184,39 @@ export async function exchangeDeviceAccessToken(input: DeviceAccessTokenExchange
 export class BrowserControlClient {
   private readonly auth: BrowserAuthConfig;
   private readonly options: ControlExecutionOptions;
+  private readonly declaration: ContractProtocolDeclaration | null;
 
-  constructor(auth: BrowserAuthConfig, options: ControlExecutionOptions = {}) {
+  constructor(auth: BrowserAuthConfig, options: ControlClientOptions = {}) {
     this.auth = auth;
+    this.declaration = resolveContractProtocolDeclaration(options);
     this.options = options;
   }
 
   async request(input: ControlRequestInput): Promise<unknown> {
-    return executeControlRequest(await buildBrowserControlRequest(input, this.auth), this.options);
+    const merged: ControlRequestInput =
+      input.contractProtocol === undefined && input.registryDigest === undefined && this.declaration !== null
+        ? { ...input, contractProtocol: this.declaration.protocol }
+        : input;
+    return executeControlRequest(await buildBrowserControlRequest(merged, this.auth), this.options);
   }
 }
 
 export class ServerControlClient {
   private readonly auth: ServerAuthConfig;
   private readonly options: ControlExecutionOptions;
+  private readonly declaration: ContractProtocolDeclaration | null;
 
-  constructor(auth: ServerAuthConfig, options: ControlExecutionOptions = {}) {
+  constructor(auth: ServerAuthConfig, options: ControlClientOptions = {}) {
     this.auth = auth;
+    this.declaration = resolveContractProtocolDeclaration(options);
     this.options = options;
   }
 
   async request(input: ControlRequestInput): Promise<unknown> {
-    return executeControlRequest(await buildServerControlRequest(input, this.auth), this.options);
+    const merged: ControlRequestInput =
+      input.contractProtocol === undefined && input.registryDigest === undefined && this.declaration !== null
+        ? { ...input, contractProtocol: this.declaration.protocol }
+        : input;
+    return executeControlRequest(await buildServerControlRequest(merged, this.auth), this.options);
   }
 }

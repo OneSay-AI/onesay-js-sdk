@@ -5,6 +5,12 @@ import { OneSayError } from "../errors/onesay-error.ts";
 import { requireDelegationSelection } from "../delegation/selection.ts";
 import { DELEGATION_EXECUTION_SELECTION } from "../generated/delegation-execution.ts";
 import { isValidHTTPIdempotencyKey } from "../generated/http-idempotency.ts";
+import {
+  CONTRACT_PROTOCOL_DECLARATION_OPERATIONS,
+  CONTRACT_PROTOCOL_HEADER,
+  resolveContractProtocolDeclaration,
+  type ContractProtocolOptions,
+} from "./contract-protocol.ts";
 
 export interface ControlRequestPlan {
   operationId: SdkPublicApiOperationId;
@@ -15,7 +21,7 @@ export interface ControlRequestPlan {
   requiredGrants: readonly Grant[];
 }
 
-export interface ControlRequestInput {
+export interface ControlRequestInput extends ContractProtocolOptions {
   operationId: SdkPublicApiOperationId;
   environment: SdkEnvironment;
   path?: Readonly<Record<string, string>>;
@@ -42,7 +48,11 @@ async function buildPlan(input: ControlRequestInput, authorization?: string): Pr
   if (operation.idempotency === "required" && !isValidHTTPIdempotencyKey(input.idempotencyKey)) {
     throw new OneSayError("message_invalid", `${input.operationId} requires an idempotency key.`, { retryable: false });
   }
+  const declaration = resolveContractProtocolDeclaration(input);
   const headers: Record<string, string> = { accept: "application/json" };
+  if (declaration !== null && CONTRACT_PROTOCOL_DECLARATION_OPERATIONS.has(input.operationId)) {
+    headers[CONTRACT_PROTOCOL_HEADER] = declaration.registryDigest;
+  }
   if (Object.hasOwn(input, "delegationId")) headers[DELEGATION_EXECUTION_SELECTION.rest.header] = requireDelegationSelection("rest", input.operationId, input.delegationId);
   if (authorization !== undefined) headers.authorization = `Bearer ${authorization}`;
   if (operation.idempotency === "required") headers["idempotency-key"] = input.idempotencyKey!;

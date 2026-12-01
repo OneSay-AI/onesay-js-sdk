@@ -3,7 +3,8 @@ import type { AudioPublicationHandle, PlaybackHandle, RTCRuntime } from "./runti
 import type { ControlRequestInput } from "../control/request-plan.ts";
 import type { RTCSubscriptionAdmissionResponse, RTCSubscriptionBinding } from "../generated/rtc-connections.ts";
 import type { RTCConnection, RTCOperationOptions } from "./client.ts";
-import type { RTCAudioSubscriptions, RTCSetSubscriptionsOptions, RTCSubscriptionPolicy } from "./subscription-types.ts";
+import type { RTCAudioSubscriptions, RTCSetSubscriptionsOptions, RTCSubscriptionPolicy, RTCTrackSubscriptionPermissionsOptions } from "./subscription-types.ts";
+import type { RTCPeerId } from "./stock-data-types.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
 import { invalid, mutationKey, operation, requireID } from "./operation.ts";
 import { createDataTrackReaders } from "./data-track-readers.ts";
@@ -57,6 +58,7 @@ export function createAudioSubscriptions(context: Context): { api: RTCAudioSubsc
   // ended, which needs no material, and who is named and was not selected before is not played.
   let held = false;
   const refused = new WeakSet<AudioPublicationHandle>();
+  const mutedPeers = new Set<RTCPeerId>();
   const live = () => !disposed && !context.closed() && expires > Date.now();
   const checkInitialUse = () => {
     if (!live() || firstUseExpires <= Date.now()) throw invalid("RTC subscription material is no longer valid for initial use.", context.connection().connectionId);
@@ -196,7 +198,8 @@ export function createAudioSubscriptions(context: Context): { api: RTCAudioSubsc
     const keep = chosen ? named() : undefined;
     const present = new Set<AudioPublicationHandle>();
     for (const publication of room.remoteAudioPublications()) {
-      if (selectedByPolicy.has(publication) || (keep && (held || !keep.has(publication)) && publication.fromAgent !== true)) continue;
+      if (selectedByPolicy.has(publication) || (publication.peerId && mutedPeers.has(publication.peerId)) ||
+          (keep && (held || !keep.has(publication)) && publication.fromAgent !== true)) continue;
       const track = publication.playback;
       if (!track) continue;
       present.add(publication);
@@ -249,6 +252,51 @@ export function createAudioSubscriptions(context: Context): { api: RTCAudioSubsc
     get agentStates() { return agentStates.current; },
     onAgentStatesChanged: agentStates.subscribe,
     get playbackEnabled() { return !disposed && !context.closed() && wantedPlayback && room.canPlaybackAudio; },
+    setPeerSubscribed(peer: RTCPeerId, subscribed: boolean) {
+      if (disposed || context.closed()) throw invalid("RTC connection is closed.");
+      if (typeof peer !== "string" || !peer.length || peer.length > 64 || typeof subscribed !== "boolean") {
+        throw invalid("Invalid peer subscription options.");
+      }
+      const pubs = room.peerAudioPublications?.(peer) ?? [];
+      if (pubs.length === 0 && room.resolvePeerIdentity?.(peer) === undefined) {
+        throw invalid("Target peer is not connected to this Room.");
+      }
+      if (!subscribed) {
+        mutedPeers.add(peer);
+        for (const publication of pubs) {
+          const entry = granted.get(publication);
+          if (entry) {
+            granted.delete(publication);
+            try { entry.element.pause(); } catch { /* continue */ }
+            try { entry.track.detach(entry.element); } catch { /* continue */ }
+            try { entry.element.srcObject = null; } catch { /* continue */ }
+            try { entry.element.remove(); } catch { /* continue */ }
+          }
+          publication.subscribe(false);
+        }
+      } else {
+        mutedPeers.delete(peer);
+        for (const publication of pubs) {
+          refused.delete(publication);
+          publication.subscribe(true);
+        }
+        reconcileGranted();
+      }
+    },
+    setTrackSubscriptionPermissions(options: RTCTrackSubscriptionPermissionsOptions) {
+      if (disposed || context.closed()) throw invalid("RTC connection is closed.");
+      if (!options || typeof options !== "object" || Array.isArray(options) || typeof options.allowAll !== "boolean" ||
+          (options.allowedPeers !== undefined && (!Array.isArray(options.allowedPeers) || options.allowedPeers.length > 64 ||
+            options.allowedPeers.some(peer => typeof peer !== "string" || !peer.length || peer.length > 64) ||
+            new Set(options.allowedPeers).size !== options.allowedPeers.length))) {
+        throw invalid("Invalid track subscription permission options.");
+      }
+      if (typeof room.setTrackSubscriptionPermissions !== "function") {
+        throw invalid("Subscription permissions are unavailable.");
+      }
+      const ok = room.setTrackSubscriptionPermissions(options.allowAll, options.allowedPeers);
+      if (!ok) throw invalid("One or more target peers are not connected to this Room.");
+    },
     setSubscriptions(input: RTCSetSubscriptionsOptions) {
       try {
         if (disposed || context.closed()) throw invalid("RTC connection is closed.");
@@ -365,7 +413,7 @@ export function createAudioSubscriptions(context: Context): { api: RTCAudioSubsc
     },
     dispose() {
     if (disposed) return;
-    disposed = true; agentStates.dispose(); wantedPlayback = false; pending?.scope.cancel(); playback?.scope.cancel(); stop(); releaseGranted();
+    disposed = true; mutedPeers.clear(); agentStates.dispose(); wantedPlayback = false; pending?.scope.cancel(); playback?.scope.cancel(); stop(); releaseGranted();
     room.off("TrackPublished", changed); room.off("TrackUnpublished", changed);
     room.off("TrackSubscribed", changed); room.off("TrackUnsubscribed", changed);
     room.off("DataTrackPublished", changed); room.off("DataTrackUnpublished", changed);

@@ -14,16 +14,16 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 | --- | --- |
 | Voice tasks | The Realtime WebSocket transport, with typed events and errors, acknowledgements, backlog and replay, and bounded reconnect |
 | Audio | Send PCM16LE audio you have already captured; conversion utilities work on the sample buffers you supply |
-| RTC sessions | Join a room, publish a microphone, receive audio, and refresh and close the session |
-| RTC RPC and data tracks | Code for explicit RPC calls and data tracks in a room. OneSay's server reports packets and data tracks as not offered today, and I have not verified RPC against it |
+| RTC sessions | Join a room, publish a browser microphone directly under the join token's grants, receive audio, mute or restrict peers locally, optionally declare contract protocol 2+ with microphone admission at connect, and close the session |
+| RTC data, streams, RPC and data tracks | Send and receive Room packets, text and byte streams, peer RPC and named data tracks directly over the media connection under the join token's `canPublishData` grant with no extra server call |
 | AI Agents | Create, read and stop an Agent in a room |
-| Control API | Environment selection, token-provider authentication and bounded requests |
+| Control API | Environment selection, token-provider authentication, optional contract protocol declaration, and bounded requests |
 
 ## Requirements
 
 - **Node.js 22.12 or later.** I test with Node.js 24. Task Voice and RTC use the global `WebSocket`, which Node.js 22 and later provide.
 - **ES modules or CommonJS.** The package is built as an ES module and loads from both: `import` it from an ES module, or `require("@onesay/sdk")` from CommonJS (Node.js 22.12 and later load the ES module build through `require`). The quick start below uses top-level `await`, which needs an ES module (`"type": "module"` in your `package.json`, or a `.mjs` or `.mts` file); in a CommonJS file, put those lines inside an `async` function. TypeScript resolves the package's types with `moduleResolution` `nodenext`, `bundler` or `node10`. `require` of an ES module needs Node.js 20.19 or later, or 22.12 or later (I test with Node.js 24 only); in a CommonJS project, TypeScript's `--module nodenext` needs TypeScript 5.8 or later.
-- **Browsers:** this package's own tests run in Node.js. This release's files were also run in Chrome, in a local test; no other browser was run. `examples/rtc-browser` has not been run.
+- **Browsers:** this package's own tests run in Node.js. `examples/rtc-browser` has not been run in a browser as published.
 - **A OneSay account and project, and the Control API and Realtime URLs OneSay gives you.** Pass them to `setCustomEndpoints`, and use `environment: "custom"`. Production is not offered yet.
 
 ## Installation
@@ -31,7 +31,7 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 **This repository is private.** OneSay gives you access, and `npm install` fetches it over HTTPS with your Git credentials, which must have that access (for example a GitHub personal access token in your Git credential helper).
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.12
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.13
 ```
 
 npm's shorter `github:OneSay-AI/onesay-js-sdk` form fetches over SSH, so it needs an SSH key on your GitHub account.

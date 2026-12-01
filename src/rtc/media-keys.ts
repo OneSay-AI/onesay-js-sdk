@@ -15,7 +15,7 @@ export type MediaKeyScheduleOptions = {
   connectionId: string; generation: number;
   read(): Promise<RTCMediaKeysResource>;
   installer: MediaKeyInstaller;
-  /** Called once when keys can no longer be kept current; the session must close. */
+  /** Called once on a denial or when issued coverage lapses; installed keys stay and the session stays open. */
   failed(error: OneSayError): void;
   now?: () => number;
 };

@@ -98,7 +98,7 @@ export declare const REALTIME_CONTROL_ENVELOPE: {
 export declare const REALTIME_SERVER_EVENT_NAMES: readonly ["connection.welcome", "connection.resumed", "connection.resume_rejected", "connection.closing", "room.joined", "room.left", "participant.joined", "participant.left", "signal.opened", "audio.ack", "signal.ended", "signal.failed", "task.created", "task.started", "artifact.delta", "artifact.finalized", "task.completed", "task.failed", "task.cancelled", "pong", "error"];
 export declare const REALTIME_CLIENT_MESSAGE_NAMES: readonly ["room.join", "room.leave", "signal.open", "signal.end", "task.create", "task.cancel", "ping"];
 export declare const SDK_PACKAGE_NAME: "@onesay/sdk";
-export declare const SDK_PACKAGE_VERSION: "0.1.12";
+export declare const SDK_PACKAGE_VERSION: "0.1.13";
 export declare const SDK_PACKAGE_LICENSE: "Apache-2.0";
 export declare const SDK_ENVIRONMENTS: Record<"production" | "custom", {
     controlApi: string;

@@ -1,5 +1,6 @@
 import { OneSayError, oneSayErrorFromEnvelope } from "../errors/onesay-error.js";
 import { validRealtimeTimestamp } from "../realtime/timestamp.js";
+import { resolveContractProtocolDeclaration, } from "./contract-protocol.js";
 import { buildBrowserControlRequest, buildServerControlRequest, buildDeviceProvisioningExchangeRequest, buildDeviceAccessTokenExchangeRequest, } from "./request-plan.js";
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 async function boundedJson(response, maxResponseBytes, decodeSuccessBody, signal) {
@@ -162,22 +163,32 @@ export async function exchangeDeviceAccessToken(input, options = {}) {
 export class BrowserControlClient {
     auth;
     options;
+    declaration;
     constructor(auth, options = {}) {
         this.auth = auth;
+        this.declaration = resolveContractProtocolDeclaration(options);
         this.options = options;
     }
     async request(input) {
-        return executeControlRequest(await buildBrowserControlRequest(input, this.auth), this.options);
+        const merged = input.contractProtocol === undefined && input.registryDigest === undefined && this.declaration !== null
+            ? { ...input, contractProtocol: this.declaration.protocol }
+            : input;
+        return executeControlRequest(await buildBrowserControlRequest(merged, this.auth), this.options);
     }
 }
 export class ServerControlClient {
     auth;
     options;
+    declaration;
     constructor(auth, options = {}) {
         this.auth = auth;
+        this.declaration = resolveContractProtocolDeclaration(options);
         this.options = options;
     }
     async request(input) {
-        return executeControlRequest(await buildServerControlRequest(input, this.auth), this.options);
+        const merged = input.contractProtocol === undefined && input.registryDigest === undefined && this.declaration !== null
+            ? { ...input, contractProtocol: this.declaration.protocol }
+            : input;
+        return executeControlRequest(await buildServerControlRequest(merged, this.auth), this.options);
     }
 }

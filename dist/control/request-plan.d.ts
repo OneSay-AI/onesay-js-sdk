@@ -1,6 +1,7 @@
 import { type SdkEnvironment, type SdkPublicApiOperationId } from "../generated/sdk-contract.ts";
 import type { Grant } from "../generated/spec-meta.ts";
 import { type BrowserAuthConfig, type ServerAuthConfig } from "../auth/token-provider.ts";
+import { type ContractProtocolOptions } from "./contract-protocol.ts";
 export interface ControlRequestPlan {
     operationId: SdkPublicApiOperationId;
     url: string;
@@ -9,7 +10,7 @@ export interface ControlRequestPlan {
     body?: string | undefined;
     requiredGrants: readonly Grant[];
 }
-export interface ControlRequestInput {
+export interface ControlRequestInput extends ContractProtocolOptions {
     operationId: SdkPublicApiOperationId;
     environment: SdkEnvironment;
     path?: Readonly<Record<string, string>>;

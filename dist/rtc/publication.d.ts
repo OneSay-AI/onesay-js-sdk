@@ -39,7 +39,7 @@ type Context = {
 };
 /** Internal SDK composition; native objects never appear on the public surface. */
 export declare function createAudioSession(context: Context): {
-    api: Pick<RTCAudioSession, "publishMicrophone">;
+    api: Pick<RTCAudioSession, "publishLocalMicrophone" | "publishMicrophone">;
     dispose(): void;
 };
 export {};
