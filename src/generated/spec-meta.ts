@@ -1,5 +1,5 @@
-// Generated from OneSay canonical specs. Source SHA-256: 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
-export const SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf" as const;
+// Generated from OneSay canonical specs. Source SHA-256: b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7. DO NOT EDIT.
+export const SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7" as const;
 export const GRANTS = [
   "organization.read",
   "capability.read",
@@ -18,14 +18,11 @@ export const GRANTS = [
   "device.revoke",
   "room.read",
   "room.create",
-  "room.join",
   "room.close",
   "participant.read",
   "source.create",
   "source.read",
   "source.use",
-  "signal.audio.publish",
-  "signal.audio.end",
   "task.dictation.create",
   "task.rtc.transcription.create",
   "task.read",
@@ -47,11 +44,6 @@ export const GRANTS = [
   "app.session.close",
   "app.session.revoke",
   "app.session.capabilities.read",
-  "rtc.subscription.configure",
-  "rtc.packet.configure",
-  "rtc.packet.send",
-  "rtc.packet.receive",
-  "signal.audio.subscribe",
   "agent.execution.create",
   "agent.execution.read",
   "agent.execution.stop",
@@ -59,15 +51,6 @@ export const GRANTS = [
   "agent_sandbox.start",
   "agent_sandbox.stop",
   "agent_sandbox.action.approve",
-  "rtc.stream.configure",
-  "rtc.stream.send",
-  "rtc.stream.receive",
-  "rtc.rpc.configure",
-  "rtc.rpc.call",
-  "rtc.rpc.handle",
-  "signal.data.publish",
-  "signal.data.end",
-  "signal.data.subscribe",
   "billing.purchase",
   "billing.read",
   "agent.avatar.read",
@@ -204,9 +187,12 @@ export type Grant = (typeof GRANTS)[number];
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ErrorEnvelope { error: { code: ErrorCode; message: string; type: string; request_id: `req_${string}`; retryable: boolean; details?: Record<string, unknown> }; }
 export const DEVICE_PERMISSIONS_MAX_ITEMS = 32 as const;
-export const CONTRACT_PROTOCOLS = {"current":1,"served":[1],"identities":{"1":"9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf"},"action_protocols":{}} as const;
+export const CONTRACT_PROTOCOLS = {"current":5,"served":[5],"identities":{"5":"b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7"},"action_protocols":{"agent_sandbox.action.approve":2,"agent_sandbox.start":2,"agent_sandbox.stop":2,"agent.call.start":2,"artifact.list":2,"artifact.read":2,"artifact.summary.create":2,"call_content.retain":2,"call_content.withdraw":3,"commerce.catalog.read":3,"commerce.order.cancel":3,"commerce.order.create":3,"commerce.order.lines.replace":3,"commerce.order.payment.request":3,"commerce.order.quote":3,"commerce.order.read":3,"commerce.order.submit":3,"inbox.credentials.rotate":3,"inbox.disable":2,"inbox.enable":2,"inbox.read":3,"voice_widget.publish":3}} as const;
 export function definingIdentity(actionId: string): string | undefined {
+  const served = CONTRACT_PROTOCOLS.served as readonly number[];
   const protocol = (CONTRACT_PROTOCOLS.action_protocols as Record<string, number>)[actionId] ?? 1;
-  if (!(CONTRACT_PROTOCOLS.served as readonly number[]).includes(protocol)) return undefined;
-  return (CONTRACT_PROTOCOLS.identities as Record<string, string>)[String(protocol)];
+  if (served.includes(protocol)) return (CONTRACT_PROTOCOLS.identities as Record<string, string>)[String(protocol)];
+  const lowest = served.length ? Math.min(...served) : 0;
+  if (lowest > 0 && protocol < lowest) return (CONTRACT_PROTOCOLS.identities as Record<string, string>)[String(lowest)];
+  return undefined;
 }

@@ -1,7 +1,13 @@
 import type { RTCOperationOptions } from "./client.ts";
-import type { RTCStreamWriter } from "./packet-types.ts";
 /** Opaque session-scoped remote peer handle. Never exposes native participant objects or identities. */
 export type RTCPeerId = string;
+export type RTCStreamWriter<T extends string | Uint8Array> = Readonly<{
+    /** One write at a time; upstream owns chunking and backpressure. */
+    write(content: T): Promise<void>;
+    close(): Promise<void>;
+    /** Local cancellation only. It cannot retract submitted bytes or send a native abort. */
+    abort(): void;
+}>;
 export type RTCDataSendOptions = RTCOperationOptions & {
     topic: string;
     payload: Uint8Array;

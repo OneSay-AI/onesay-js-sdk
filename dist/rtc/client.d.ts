@@ -3,9 +3,7 @@ import { type ContractProtocolOptions } from "../control/contract-protocol.ts";
 import { type FetchTransport } from "../control/client.ts";
 import type { SdkEnvironment } from "../generated/sdk-contract.ts";
 import type { RTCAudioSession, RTCPublication } from "./publication-types.ts";
-import type { RTCSetSubscriptionsOptions } from "./subscription-types.ts";
 import type { RTCAgents } from "./agent-types.ts";
-import type { RTCPackets, RTCSessionPackets } from "./packet-types.ts";
 import type { RTCDataTracks } from "./data-track-types.ts";
 import { type RTCConnectionQuality } from "./quality.ts";
 import { type RTCParticipantLeftReason, type RTCRoomPresence } from "./presence.ts";
@@ -37,10 +35,6 @@ export type RTCConnectOptions = RTCMutationOptions & {
     appSessionId: string;
     /** Optional microphone Source identifier covered at connection admission (requires contractProtocol 2 or later). */
     microphoneSourceId?: string;
-    /** @deprecated Omit to use default autoSubscribe and local setPeerSubscribed() with zero Control calls.
-     * Accept this complete policy before native join, using a distinct mutation
-     * key and the enclosing connect deadline/signal. Omit for join-only behavior. */
-    initialSubscriptions?: Pick<RTCSetSubscriptionsOptions, "publicationIds" | "expectedPolicyVersion" | "idempotencyKey" | "delegationId">;
     /** Select end-to-end audio frame encryption for this connection. The platform
      * issues the keys and can decrypt; this is not zero-knowledge encryption.
      * Unsupported browsers fail before admission; there is no unencrypted fallback. */
@@ -79,8 +73,6 @@ export interface RTCSession {
     /** Token-authorized direct Room data packets, streams and RPC with zero Control calls after join. */
     readonly data: RTCSessionData;
     readonly dataTracks: RTCDataTracks;
-    /** @deprecated Legacy policy-gated packets/streams/RPC; use session.data for direct token-authorized data with zero Control calls. */
-    readonly packets: RTCSessionPackets;
     readonly connection: RTCConnection;
     /** Public identifier of the microphone publication covered at connection admission, or null when none was prepared. */
     readonly microphonePublicationId: string | null;
@@ -101,12 +93,9 @@ export interface RTCSession {
      * the last connection snapshot read, not refreshed (its state may still be active); options are accepted for compatibility and
      * unused. To end another connection, use RTCClient.revoke. */
     close(options?: RTCMutationOptions): Promise<RTCConnection>;
-    /** @deprecated Observe session.onStateChanged("closed") for revocation disconnects or call client.rtc.get(connectionId) out of band. */
-    refresh(options?: RTCOperationOptions): Promise<RTCConnection>;
 }
 export interface RTCClient {
     readonly agents: RTCAgents;
-    readonly packets: RTCPackets;
     connect(options: RTCConnectOptions): Promise<RTCSession>;
     endPublication(roomId: string, publicationId: string, options?: RTCMutationOptions): Promise<RTCPublication>;
     get(connectionId: string, options?: RTCOperationOptions): Promise<RTCConnection>;

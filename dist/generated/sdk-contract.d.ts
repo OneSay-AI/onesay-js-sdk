@@ -98,7 +98,7 @@ export declare const REALTIME_CONTROL_ENVELOPE: {
 export declare const REALTIME_SERVER_EVENT_NAMES: readonly ["connection.welcome", "connection.resumed", "connection.resume_rejected", "connection.closing", "room.joined", "room.left", "participant.joined", "participant.left", "signal.opened", "audio.ack", "signal.ended", "signal.failed", "task.created", "task.started", "artifact.delta", "artifact.finalized", "task.completed", "task.failed", "task.cancelled", "pong", "error"];
 export declare const REALTIME_CLIENT_MESSAGE_NAMES: readonly ["room.join", "room.leave", "signal.open", "signal.end", "task.create", "task.cancel", "ping"];
 export declare const SDK_PACKAGE_NAME: "@onesay/sdk";
-export declare const SDK_PACKAGE_VERSION: "0.1.13";
+export declare const SDK_PACKAGE_VERSION: "0.2.0";
 export declare const SDK_PACKAGE_LICENSE: "Apache-2.0";
 export declare const SDK_ENVIRONMENTS: Record<"production" | "custom", {
     controlApi: string;
@@ -203,19 +203,19 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly pagination: "none";
         readonly path: "/device-provisioning/exchange";
     };
-    readonly listStandingDelegations: {
-        readonly auth_required: true;
-        readonly grants: readonly ["delegation.read"];
-        readonly idempotency: "not-applicable";
-        readonly method: "GET";
-        readonly pagination: "none";
-        readonly path: "/devices/{device_id}/standing-delegations";
-    };
     readonly createStandingDelegation: {
         readonly auth_required: true;
         readonly grants: readonly ["delegation.create"];
         readonly idempotency: "required";
         readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/devices/{device_id}/standing-delegations";
+    };
+    readonly listStandingDelegations: {
+        readonly auth_required: true;
+        readonly grants: readonly ["delegation.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
         readonly pagination: "none";
         readonly path: "/devices/{device_id}/standing-delegations";
     };
@@ -309,7 +309,7 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly createRealtimeConnection: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "required";
         readonly method: "POST";
         readonly pagination: "none";
@@ -317,7 +317,7 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly resumeRealtimeConnection: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "required";
         readonly method: "POST";
         readonly pagination: "none";
@@ -477,7 +477,7 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly createRTCConnection: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "required";
         readonly method: "POST";
         readonly pagination: "none";
@@ -485,7 +485,7 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly getRTCConnection: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "not-applicable";
         readonly method: "GET";
         readonly pagination: "none";
@@ -493,7 +493,7 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly revokeRTCConnection: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "required";
         readonly method: "POST";
         readonly pagination: "none";
@@ -501,7 +501,7 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly getRTCMediaKeys: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "not-applicable";
         readonly method: "GET";
         readonly pagination: "none";
@@ -509,39 +509,23 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
     };
     readonly getRTCConnectionPresence: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "not-applicable";
         readonly method: "GET";
         readonly pagination: "none";
         readonly path: "/rtc/connections/{connection_id}/presence";
     };
-    readonly createRTCPublication: {
-        readonly auth_required: true;
-        readonly grants: readonly ["room.join", "source.use"];
-        readonly idempotency: "required";
-        readonly method: "POST";
-        readonly pagination: "none";
-        readonly path: "/rooms/{room_id}/rtc/publications";
-    };
     readonly endRTCPublication: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join"];
+        readonly grants: readonly ["livekit.room_join"];
         readonly idempotency: "required";
         readonly method: "POST";
         readonly pagination: "none";
         readonly path: "/rooms/{room_id}/rtc/publications/{publication_id}/end";
     };
-    readonly updateRTCSubscriptions: {
-        readonly auth_required: true;
-        readonly grants: readonly ["room.join", "rtc.subscription.configure"];
-        readonly idempotency: "required";
-        readonly method: "PUT";
-        readonly pagination: "none";
-        readonly path: "/rooms/{room_id}/rtc/subscriptions";
-    };
     readonly createAgentExecution: {
         readonly auth_required: true;
-        readonly grants: readonly ["room.join", "source.use", "signal.audio.subscribe", "agent.execution.create"];
+        readonly grants: readonly ["livekit.room_join", "source.use", "livekit.subscribe", "agent.execution.create"];
         readonly idempotency: "required";
         readonly method: "POST";
         readonly pagination: "none";
@@ -562,14 +546,6 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly method: "POST";
         readonly pagination: "none";
         readonly path: "/rooms/{room_id}/agent-executions/{agent_execution_id}/stop";
-    };
-    readonly updateRTCPacketPolicy: {
-        readonly auth_required: true;
-        readonly grants: readonly ["room.join", "rtc.packet.configure"];
-        readonly idempotency: "required";
-        readonly method: "PUT";
-        readonly pagination: "none";
-        readonly path: "/rooms/{room_id}/rtc/packet-policy";
     };
 };
 export declare const ROOM_EVENTS: {

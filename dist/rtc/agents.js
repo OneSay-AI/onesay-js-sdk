@@ -37,16 +37,18 @@ function playback(value) {
 }
 function project(response, roomId, executionId, input, stopping = false) {
     const r = response.data;
+    const rPubs = r.publication_ids ?? [];
+    const inPubs = input?.publication_ids ?? [];
     // The requested length does not bound expires_at: with the project's call length setting off, the Control API keeps the call
     // to the AppSession's deadline. The generated decoder still holds created_at < expires_at <= created_at + 1200 s.
     if (r.room_id !== roomId || (executionId !== undefined && r.agent_execution_id !== executionId) ||
         (stopping && r.desired_state !== "stopped") || (input !== undefined &&
         (r.app_session_id !== input.app_session_id || r.mode !== input.mode ||
-            r.publication_ids.length !== input.publication_ids.length || r.publication_ids.some(id => !input.publication_ids.includes(id))))) {
+            rPubs.length !== inPubs.length || rPubs.some(id => !inPubs.includes(id))))) {
         throw invalid("RTC Agent response does not match the requested resource and input scope.", executionId);
     }
     return Object.freeze({ agentExecutionId: r.agent_execution_id, roomId: r.room_id, appSessionId: r.app_session_id,
-        mode: r.mode, publicationIds: Object.freeze([...r.publication_ids]), desiredState: r.desired_state, observedState: r.observed_state,
+        mode: r.mode, publicationIds: Object.freeze([...rPubs]), desiredState: r.desired_state, observedState: r.observed_state,
         createdAt: r.created_at, updatedAt: r.updated_at, expiresAt: r.expires_at,
         stopRequestedAt: r.stop_requested_at, effectiveStoppedAt: r.effective_stopped_at, playback: playback(r.playback) });
 }

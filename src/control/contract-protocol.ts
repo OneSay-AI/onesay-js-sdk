@@ -1,15 +1,17 @@
 import { OneSayError } from "../errors/onesay-error.ts";
 import type { SdkPublicApiOperationId } from "../generated/sdk-contract.ts";
+import { SPEC_SHA256 } from "../generated/spec-meta.ts";
 
 /** Request header declaring the caller's contract protocol digest on admitting operations. */
 export const CONTRACT_PROTOCOL_HEADER = "OneSay-Registry-Digest" as const;
 
-/** Frozen contract protocol identities selectable by callers opting into a newer protocol view. */
+/** Frozen contract protocol identities selectable by callers declaring a protocol view. */
 export const CONTRACT_PROTOCOL_IDENTITIES = Object.freeze({
   1: "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf",
   2: "c372c6fc5dab8ed24436d6fcb6585f4d12ff4dd9ba5a94e9e7f466847194c959",
   3: "c9b916e050fc3a91e086ee2b8ea6dc49d5ca6fe5dc70eb66422df07750f17cbe",
   4: "7b6208391d017afd946df1f141590365c6c8f66d178eefdda04bf5f0ea257f72",
+  5: SPEC_SHA256,
 } as const);
 
 export type ContractProtocolVersion = keyof typeof CONTRACT_PROTOCOL_IDENTITIES;
@@ -56,7 +58,7 @@ export function contractProtocolIdentity(protocol: ContractProtocolVersion): str
 
 /**
  * Resolves an optional contract protocol declaration. When neither option is
- * supplied, returns null so requests preserve default protocol 1 behavior.
+ * supplied, returns null so requests preserve default contract protocol 5 behavior.
  */
 export function resolveContractProtocolDeclaration(options?: ContractProtocolOptions): ContractProtocolDeclaration | null {
   if (options === undefined) return null;

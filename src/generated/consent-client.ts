@@ -1,4 +1,4 @@
-// Generated from canonical specs 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
+// Generated from canonical specs b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7. DO NOT EDIT.
 // The typed browser client for the Consent workflow.
 // A token provider is transport authentication, not proof of trusted confirmation.
 import type { BrowserAuthConfig } from "../auth/token-provider.ts";

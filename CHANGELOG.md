@@ -2,6 +2,24 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.2.0 (preview)
+
+### Breaking changes
+
+- **Contract protocol 5 is now the SDK default (`SPEC_SHA256` updated).** `SPEC_SHA256`, `CONTRACT_PROTOCOL_IDENTITIES[5]` and `CONSENT_DEFINING_REGISTRY_DIGEST` now carry contract protocol 5's registry digest (`b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7`). Earlier contract protocols are retired by the paired service update; rebuild AppSessions and clients against 0.2.0.
+- **Removed deprecated post-join Control API shells.** Every `@deprecated` in-call Control method from 0.1.13 is removed: `initialSubscriptions` on `client.rtc.connect`, `session.refresh()`, `session.packets`, `client.rtc.packets`, `session.audio.publishMicrophone`, `session.audio.setSubscriptions`, `session.audio.subscriptionPolicy`, `session.dataTracks.publish`, `session.dataTracks.frames`, `session.dataTracks.setSubscriptions` and `session.dataTracks.subscriptionPolicy`, together with the retired Control operations `createRTCPublication`, `updateRTCSubscriptions` and `updateRTCPacketPolicy`. Migrate to the direct APIs added in 0.1.13: `client.rtc.connect({ ..., microphoneSourceId })` (or delegated Device `connect` with `delegationId`) + `session.audio.publishLocalMicrophone()`, `session.audio.setPeerSubscribed()`, `session.audio.setTrackSubscriptionPermissions()`, `session.data` (packets, `streams`, `rpc`) and `session.dataTracks.publishTrack()` / `subscribeTrack()`.
+- **Stock LiveKit `autoSubscribe` is unconditional.** `client.rtc.connect` always connects with LiveKit's stock `autoSubscribe: true` setting; the legacy `{ autoSubscribe: false }` fallback path is removed.
+
+### Changed
+
+- **Retained Control API operations.** `client.rtc.endPublication`, `client.rtc.get`, `client.rtc.revoke` and `client.rtc.agents` (`create`, `get`, `stop`) remain supported. Under contract protocol 5, `AgentExecutionResource.publication_ids` is optional when an Agent starts from `input_connection`.
+- **Fail-closed microphone admission decoding.** When `client.rtc.connect` omits `microphoneSourceId` on a non-delegated connection, an unexpected `microphone_publication` in the admission response is rejected instead of accepted.
+- **Examples and runtime requirements.** `examples/rtc-browser` and `docs/QUICKSTART.md` use contract protocol 5 and the direct RTC APIs without legacy wrappers. `livekit-client` remains 2.22.3, and the minimum runtime remains Node.js 22.12 or later (`engines`; I test with Node.js 24).
+
+### Known issues
+
+- A `mute()` or `unmute()` that fails ends the microphone's publication: publish it again.
+
 ## 0.1.13 (preview)
 
 ### Added

@@ -1,6 +1,6 @@
 import type { AppSessionResource, AppSessionSelector, AuthorityTimestamp, CreateAppSessionRequest, ReplaceApplicationRequirementsInput } from "./application-session.ts";
 import type { ConsentExecutionBinding, CreateDelegationRequest, DelegationSelector } from "./delegation.ts";
-export declare const CONSENT_SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+export declare const CONSENT_SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
 export declare const CONSENT_LIMITS: {
     readonly pending_max_ttl_seconds: 300;
     readonly max_request_bytes: 32768;
@@ -79,6 +79,9 @@ export type ConsentResourceSelector = {
 } | {
     "type": "agent_execution";
     "id": string;
+} | {
+    "type": "merchant_order";
+    "id": string;
 };
 export type ConsentAction = {
     "action_id": "room.create";
@@ -126,26 +129,62 @@ export type ConsentAction = {
     "action_id": "rtc.connection.revoke";
     "input": ConsentRtcConnectionRevokeInput;
 } | {
-    "action_id": "rtc.publication.create";
-    "input": ConsentRtcPublicationCreateInput;
-} | {
     "action_id": "rtc.publication.end";
     "input": ConsentRtcPublicationEndInput;
-} | {
-    "action_id": "rtc.subscription.update";
-    "input": ConsentRtcSubscriptionUpdateInput;
-} | {
-    "action_id": "rtc.agent_output.subscribe";
-    "input": ConsentRtcAgent_outputSubscribeInput;
-} | {
-    "action_id": "rtc.packet.policy.update";
-    "input": ConsentRtcPacketPolicyUpdateInput;
 } | {
     "action_id": "agent.execution.create";
     "input": ConsentAgentExecutionCreateInput;
 } | {
     "action_id": "agent.execution.stop";
     "input": ConsentAgentExecutionStopInput;
+} | {
+    "action_id": "agent_sandbox.start";
+    "input": ConsentAgent_sandboxStartInput;
+} | {
+    "action_id": "agent_sandbox.stop";
+    "input": ConsentAgent_sandboxStopInput;
+} | {
+    "action_id": "agent_sandbox.action.approve";
+    "input": ConsentAgent_sandboxActionApproveInput;
+} | {
+    "action_id": "inbox.enable";
+    "input": ConsentInboxEnableInput;
+} | {
+    "action_id": "inbox.disable";
+    "input": ConsentInboxDisableInput;
+} | {
+    "action_id": "artifact.summary.create";
+    "input": ConsentArtifactSummaryCreateInput;
+} | {
+    "action_id": "call_content.retain";
+    "input": ConsentCall_contentRetainInput;
+} | {
+    "action_id": "agent.call.start";
+    "input": ConsentAgentCallStartInput;
+} | {
+    "action_id": "call_content.withdraw";
+    "input": ConsentCall_contentWithdrawInput;
+} | {
+    "action_id": "inbox.credentials.rotate";
+    "input": ConsentInboxCredentialsRotateInput;
+} | {
+    "action_id": "voice_widget.publish";
+    "input": ConsentVoice_widgetPublishInput;
+} | {
+    "action_id": "commerce.order.create";
+    "input": ConsentCommerceOrderCreateInput;
+} | {
+    "action_id": "commerce.order.lines.replace";
+    "input": ConsentCommerceOrderLinesReplaceInput;
+} | {
+    "action_id": "commerce.order.submit";
+    "input": ConsentCommerceOrderSubmitInput;
+} | {
+    "action_id": "commerce.order.payment.request";
+    "input": ConsentCommerceOrderPaymentRequestInput;
+} | {
+    "action_id": "commerce.order.cancel";
+    "input": ConsentCommerceOrderCancelInput;
 };
 export type CreateConsentRequest = {
     "actor_principal_id": ConsentActorID;
@@ -171,6 +210,9 @@ export type ConsentDigestInput = {
     "registry_digest": ConsentDigest;
     "action": ConsentAction;
     "execution_binding"?: ConsentExecutionBinding;
+    "server_bound"?: {
+        "retention_days": number;
+    };
 };
 export type ConsentReceiptResource = {
     "id": string;
@@ -181,7 +223,7 @@ export type ConsentReceiptResource = {
     "delegation_chain": ConsentDelegationChain;
     "scope": ConsentScope;
     "resource": ConsentResourceSelector;
-    "action_id": "room.create" | "room.close" | "task.cancel" | "application.requirements.replace" | "app.session.create" | "app.session.close" | "app.session.revoke" | "signal.open" | "delegation.create" | "delegation.revoke" | "delegation.standing.create" | "delegation.standing.revoke" | "device.agent.call.start" | "rtc.connection.create" | "rtc.connection.revoke" | "rtc.publication.create" | "rtc.publication.end" | "rtc.subscription.update" | "rtc.agent_output.subscribe" | "rtc.packet.policy.update" | "agent.execution.create" | "agent.execution.stop";
+    "action_id": "room.create" | "room.close" | "task.cancel" | "application.requirements.replace" | "app.session.create" | "app.session.close" | "app.session.revoke" | "signal.open" | "delegation.create" | "delegation.revoke" | "delegation.standing.create" | "delegation.standing.revoke" | "device.agent.call.start" | "rtc.connection.create" | "rtc.connection.revoke" | "rtc.publication.end" | "agent.execution.create" | "agent.execution.stop" | "agent_sandbox.start" | "agent_sandbox.stop" | "agent_sandbox.action.approve" | "inbox.enable" | "inbox.disable" | "artifact.summary.create" | "call_content.retain" | "call_content.withdraw" | "agent.call.start" | "inbox.credentials.rotate" | "voice_widget.publish" | "commerce.order.create" | "commerce.order.lines.replace" | "commerce.order.submit" | "commerce.order.payment.request" | "commerce.order.cancel";
     "request_digest": ConsentDigest;
     "registry_digest": ConsentDigest;
     "wording_version": ConsentWordingVersion;
@@ -193,6 +235,9 @@ export type ConsentReceiptResource = {
 export type ConsentPresentation = {
     "wording_text": string;
     "action": ConsentAction;
+    "server_bound"?: {
+        "retention_days": number;
+    };
 };
 export type ConsentRequestResource = {
     "id": string;
@@ -202,7 +247,7 @@ export type ConsentRequestResource = {
     "delegation_chain": ConsentDelegationChain;
     "scope": ConsentScope;
     "resource": ConsentResourceSelector;
-    "action_id": "room.create" | "room.close" | "task.cancel" | "application.requirements.replace" | "app.session.create" | "app.session.close" | "app.session.revoke" | "signal.open" | "delegation.create" | "delegation.revoke" | "delegation.standing.create" | "delegation.standing.revoke" | "device.agent.call.start" | "rtc.connection.create" | "rtc.connection.revoke" | "rtc.publication.create" | "rtc.publication.end" | "rtc.subscription.update" | "rtc.agent_output.subscribe" | "rtc.packet.policy.update" | "agent.execution.create" | "agent.execution.stop";
+    "action_id": "room.create" | "room.close" | "task.cancel" | "application.requirements.replace" | "app.session.create" | "app.session.close" | "app.session.revoke" | "signal.open" | "delegation.create" | "delegation.revoke" | "delegation.standing.create" | "delegation.standing.revoke" | "device.agent.call.start" | "rtc.connection.create" | "rtc.connection.revoke" | "rtc.publication.end" | "agent.execution.create" | "agent.execution.stop" | "agent_sandbox.start" | "agent_sandbox.stop" | "agent_sandbox.action.approve" | "inbox.enable" | "inbox.disable" | "artifact.summary.create" | "call_content.retain" | "call_content.withdraw" | "agent.call.start" | "inbox.credentials.rotate" | "voice_widget.publish" | "commerce.order.create" | "commerce.order.lines.replace" | "commerce.order.submit" | "commerce.order.payment.request" | "commerce.order.cancel";
     "request_digest": ConsentDigest;
     "registry_digest": ConsentDigest;
     "wording_version": ConsentWordingVersion;
@@ -263,97 +308,137 @@ export type ConsentDeviceAgentCallStartInput = {
     "device_id": string;
     "environment_id": string;
     "agent_profile": string;
-    "source_id": string;
+    "source_id"?: string;
 };
 export type ConsentRtcConnectionCreateInput = {
     "room_id": string;
     "app_session_id": string;
     "media_encryption"?: "e2ee";
+    "microphone_source_id"?: string;
+    "agent"?: {
+        "mode": "realtime";
+    };
 };
 export type ConsentRtcConnectionRevokeInput = {
     "connection_id": string;
-};
-export type ConsentRtcPublicationCreateInput = {
-    "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "source_id": string;
-    "profile": "audio.rtc.v1" | "data.rtc.v1";
-    "media_direction": "input";
 };
 export type ConsentRtcPublicationEndInput = {
     "room_id": string;
     "publication_id": string;
 };
-export type ConsentRtcSubscriptionUpdateInput = {
-    "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "expected_policy_version": number;
-    "publication_ids": Array<string>;
-};
-export type ConsentRtcAgent_outputSubscribeInput = {
-    "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "publisher_kind": "agent";
-    "profile": "audio.rtc.v1";
-};
-export type ConsentRtcPacketPolicyUpdateInput = {
-    "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "expected_policy_version": number;
-    "send_topics": Array<string>;
-    "receive_topics": Array<string>;
-    "send_to_participant_ids": Array<string>;
-    "receive_from_participant_ids": Array<string>;
-    "reliable_max_wire_bytes": number;
-    "lossy_max_wire_bytes": number;
-    "packets_per_second": number;
-    "packet_burst": number;
-    "bytes_per_second": number;
-    "byte_burst": number;
-    "streams"?: {
-        "send_topics": Array<string>;
-        "receive_topics": Array<string>;
-        "send_to_participant_ids": Array<string>;
-        "receive_from_participant_ids": Array<string>;
-        "max_stream_bytes": number;
-        "max_duration_ms": number;
-        "max_concurrent_streams": number;
-        "max_stream_ids": number;
-        "max_frames_per_stream": number;
-        "max_wire_bytes": number;
-    };
-    "rpc"?: {
-        "send_methods": Array<string>;
-        "receive_methods": Array<string>;
-        "send_to_participant_ids": Array<string>;
-        "receive_from_participant_ids": Array<string>;
-        "max_payload_bytes": number;
-        "max_duration_ms": number;
-        "max_concurrent_requests": number;
-        "max_request_ids": number;
-        "max_frames_per_request": number;
-        "max_wire_bytes": number;
-    };
-};
 export type ConsentAgentExecutionCreateInput = {
     "room_id": string;
     "app_session_id": string;
     "mode": "pipeline" | "realtime";
-    "publication_ids": Array<string>;
-    "max_duration_seconds": number;
+    "publication_ids"?: Array<string>;
+    "input_connection"?: {
+        "connection_id": string;
+        "source_id": string;
+    };
+    "max_duration_seconds"?: number;
     "result_profile"?: "rtc.transcription.v1";
+    "summary_profile"?: "summary.v1";
 };
 export type ConsentAgentExecutionStopInput = {
     "room_id": string;
     "agent_execution_id": string;
+};
+export type ConsentAgent_sandboxStartInput = {
+    "room_id": string;
+    "agent_execution_id": string;
+    "kind": "browser" | "computer";
+};
+export type ConsentAgent_sandboxStopInput = {
+    "room_id": string;
+    "agent_sandbox_session_id": string;
+};
+export type ConsentAgent_sandboxActionApproveInput = {
+    "room_id": string;
+    "agent_sandbox_session_id": string;
+    "proposal": {
+        "method": "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
+        "origin": string;
+        "path": string;
+    };
+    "proposal_digest": string;
+    "target_version": string | null;
+};
+export type ConsentInboxEnableInput = {
+    "organization_id": string;
+    "project_id": string;
+    "environment_id": string;
+};
+export type ConsentInboxDisableInput = {
+    "organization_id": string;
+    "project_id": string;
+    "environment_id": string;
+};
+export type ConsentInboxCredentialsRotateInput = {
+    "organization_id": string;
+    "project_id": string;
+    "environment_id": string;
+};
+export type ConsentArtifactSummaryCreateInput = {
+    "room_id": string;
+    "agent_execution_id": string;
+    "source_artifact_id"?: string;
+    "language": string;
+    "text": string;
+};
+export type ConsentCall_contentRetainInput = {
+    "room_id": string;
+};
+export type ConsentCall_contentWithdrawInput = {
+    "room_id": string;
+};
+export type ConsentAgentCallStartInput = {
+    "environment_id": string;
+    "agent_profile": string;
+    "summary_profile"?: "summary.v1";
+};
+export type ConsentVoice_widgetPublishInput = {
+    "organization_id": string;
+    "project_id": string;
+    "environment_id": string;
+    "voice_widget_id": string;
+    "agent_profile": string;
+    "allowed_origins": Array<string | string | string>;
+    "daily_spend_cap_minor": number;
+};
+export type ConsentCommerceOrderCreateInput = {
+    "project_id": string;
+    "environment_id": string;
+    "catalog_id": string;
+    "channel_ref": string | null;
+};
+export type ConsentCommerceOrderLinesReplaceInput = {
+    "merchant_order_id": string;
+    "revision": number;
+    "lines": Array<{
+        "sku": string;
+        "quantity": number;
+        "options": Array<{
+            "group_key": string;
+            "value_key": string;
+            "quantity": number;
+        }>;
+        "bundle_choices": Array<{
+            "slot_key": string;
+            "sku": string;
+        }>;
+    }>;
+};
+export type ConsentCommerceOrderSubmitInput = {
+    "merchant_order_id": string;
+    "quote_digest": string;
+};
+export type ConsentCommerceOrderPaymentRequestInput = {
+    "merchant_order_id": string;
+    "channel": "wechatpay" | "alipay";
+};
+export type ConsentCommerceOrderCancelInput = {
+    "merchant_order_id": string;
+    "reason": "customer_request" | "merchant_declined" | "sold_out" | "other";
 };
 /** Strict wire decoding with owned values and digest consistency; no authority. */
 export declare function parseConsentJSON(name: string, wire: string | Uint8Array): Promise<unknown>;

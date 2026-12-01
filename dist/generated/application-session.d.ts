@@ -1,5 +1,5 @@
 import type { AuthorityRevision } from "./authority-revision.js";
-export declare const APPLICATION_SESSION_SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+export declare const APPLICATION_SESSION_SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
 export declare const APPLICATION_SESSION_CONTRACT_DEPENDENCIES: {
     readonly device: {
         readonly symbol: "device";
@@ -42,7 +42,7 @@ export declare const APPLICATION_SESSION_LIMITS: {
     readonly limit_overflow: "reject-no-truncation";
 };
 export type DeviceCapabilityReport = {
-    "protocol_version": "1";
+    "protocol_version": "5";
     "registry_digest": string;
     "capabilities": Array<{
         "id": "audio.input";

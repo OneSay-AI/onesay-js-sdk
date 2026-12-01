@@ -2,6 +2,24 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.2.0（预览版）
+
+### 破坏性变更
+
+- **接口协议5成为SDK默认协议（`SPEC_SHA256`已更新）。** `SPEC_SHA256`、`CONTRACT_PROTOCOL_IDENTITIES[5]`和`CONSENT_DEFINING_REGISTRY_DIGEST`现已更新为接口协议5的注册表摘要（`b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7`）。随服务端更新，更早的接口协议已停用；请使用0.2.0重新创建AppSession并升级客户端。
+- **移除所有已弃用的加入后中枢调用接口。** 0.1.13中标记为`@deprecated`的通话中中枢包装方法已全部删除：包括`client.rtc.connect`的`initialSubscriptions`、`session.refresh()`、`session.packets`、`client.rtc.packets`、`session.audio.publishMicrophone`、`session.audio.setSubscriptions`、`session.audio.subscriptionPolicy`、`session.dataTracks.publish`、`session.dataTracks.frames`、`session.dataTracks.setSubscriptions`和`session.dataTracks.subscriptionPolicy`，以及已停用的中枢操作`createRTCPublication`、`updateRTCSubscriptions`和`updateRTCPacketPolicy`。请迁移至0.1.13新增的直接接口：`client.rtc.connect({ ..., microphoneSourceId })`（或带`delegationId`的委托设备连接）配合`session.audio.publishLocalMicrophone()`、`session.audio.setPeerSubscribed()`、`session.audio.setTrackSubscriptionPermissions()`、`session.data`（数据包、`streams`、`rpc`）以及`session.dataTracks.publishTrack()` / `subscribeTrack()`。
+- **始终使用LiveKit标准`autoSubscribe`。** `client.rtc.connect`固定以LiveKit标准的`autoSubscribe: true`连接，移除了旧的`{ autoSubscribe: false }`回退路径。
+
+### 变更
+
+- **保留的中枢操作。** `client.rtc.endPublication`、`client.rtc.get`、`client.rtc.revoke`和`client.rtc.agents`（`create`、`get`、`stop`）继续支持。在接口协议5下，通过`input_connection`启动Agent时`AgentExecutionResource.publication_ids`为可选字段。
+- **连接准入中的麦克风字段严格校验。** 非委托连接未传入`microphoneSourceId`时，如果准入响应意外携带`microphone_publication`，SDK会直接拒绝而不是静默接受。
+- **示例与运行环境要求。** `examples/rtc-browser`与`docs/QUICKSTART.zh-CN.md`已更新为默认接口协议5与直接RTC接口，不再包含旧包装调用。`livekit-client`仍为2.22.3，最低运行环境仍为Node.js 22.12或更高版本（`engines`；我用Node.js 24测试）。
+
+### 已知问题
+
+- `mute()`或`unmute()`失败时，麦克风的发布会结束：请重新发布。
+
 ## 0.1.13（预览版）
 
 ### 新增

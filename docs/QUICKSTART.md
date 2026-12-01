@@ -10,7 +10,7 @@ This guide connects a browser to a room, publishes the microphone, starts an AI 
 
 - A OneSay account and project with an Agent allowance, and the Control API and Realtime URLs OneSay gives you.
 - The signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service, never an API key (see the [README](../README.md#quick-start)). A browser must never hold a platform secret. Signing in from your own page is not offered yet: ask OneSay about it with your account.
-- A Room, an AppSession (created with `registry_digest: contractProtocolIdentity(2)` for protocol 2 microphone admission at connect) and a Source for the microphone, created through the Console or the API.
+- A Room, an AppSession (created with contract protocol 5's `SPEC_SHA256`, the SDK default) and a Source for the microphone, created through the Console or the API.
 
 ## 1. Create the client
 
@@ -21,7 +21,6 @@ setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl })
 
 const client = new OneSayClient({
   environment: "custom",
-  contractProtocol: 2,
   tokenProvider: async () => fetchTokenFromYourServer(),
 });
 ```
@@ -42,7 +41,7 @@ const session = await client.rtc.connect({
 const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-With `contractProtocol: 2` and `microphoneSourceId`, connection admission covers the microphone at join and returns its ID on `session.microphonePublicationId`. If `connect` answers that Consent is required for protocol 2 `rtc.connection.create` with `microphone_source_id`, confirm it using `createProtocolConsentRequest` and `decideProtocolConsentRequest` with `contractProtocol: 2`, then retry with the same key. `publishLocalMicrophone()` then captures and publishes the browser microphone directly with no extra server call. (For protocol 1 AppSessions, omit `contractProtocol` and `microphoneSourceId` and use deprecated `session.audio.publishMicrophone({ sourceId })`.)
+With `microphoneSourceId`, connection admission covers the microphone at join and returns its ID on `session.microphonePublicationId`. If `connect` answers that Consent is required for `rtc.connection.create` with `microphone_source_id`, confirm it using `createProtocolConsentRequest` and `decideProtocolConsentRequest`, then retry with the same key. `publishLocalMicrophone()` then captures and publishes the browser microphone directly with no extra server call.
 
 ## 3. Start the Agent
 
@@ -71,7 +70,7 @@ Turn on the sound, directly from a user gesture when the browser requires it:
 await session.audio.enablePlayback();
 ```
 
-With `session.capabilities.autoSubscribe` `true`, LiveKit delivers the Agent's voice to your connection and the SDK plays it: you do not wait for the Agent or select its voice. If `autoSubscribe` is `false`, the page does not hear the Agent: today `setSubscriptions` is refused for an Agent started in the Room. Read the Agent with `client.rtc.agents.get`, at most once every 2 seconds.
+LiveKit delivers the Agent's voice to your connection through its default subscription and the SDK plays it: you do not wait for the Agent or issue a separate subscription request. Read the Agent with `client.rtc.agents.get`, at most once every 2 seconds.
 
 ## 5. Stop and close
 

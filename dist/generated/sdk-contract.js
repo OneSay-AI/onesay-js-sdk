@@ -1,4 +1,4 @@
-// Generated from OneSay canonical specs. Source SHA-256: 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
+// Generated from OneSay canonical specs. Source SHA-256: b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7. DO NOT EDIT.
 export const REALTIME_CONTROL_ENVELOPE = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://schemas.invalid/realtime/control-v1.schema.json",
@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
     "ping"
 ];
 export const SDK_PACKAGE_NAME = "@onesay/sdk";
-export const SDK_PACKAGE_VERSION = "0.1.13";
+export const SDK_PACKAGE_VERSION = "0.2.0";
 export const SDK_PACKAGE_LICENSE = "Apache-2.0";
 export const SDK_ENVIRONMENTS = {
     "production": {
@@ -306,16 +306,6 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "pagination": "none",
         "path": "/device-provisioning/exchange",
     },
-    "listStandingDelegations": {
-        "auth_required": true,
-        "grants": [
-            "delegation.read"
-        ],
-        "idempotency": "not-applicable",
-        "method": "GET",
-        "pagination": "none",
-        "path": "/devices/{device_id}/standing-delegations",
-    },
     "createStandingDelegation": {
         "auth_required": true,
         "grants": [
@@ -323,6 +313,16 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         ],
         "idempotency": "required",
         "method": "POST",
+        "pagination": "none",
+        "path": "/devices/{device_id}/standing-delegations",
+    },
+    "listStandingDelegations": {
+        "auth_required": true,
+        "grants": [
+            "delegation.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
         "pagination": "none",
         "path": "/devices/{device_id}/standing-delegations",
     },
@@ -439,7 +439,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "createRealtimeConnection": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "required",
         "method": "POST",
@@ -449,7 +449,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "resumeRealtimeConnection": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "required",
         "method": "POST",
@@ -641,7 +641,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "createRTCConnection": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "required",
         "method": "POST",
@@ -651,7 +651,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "getRTCConnection": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "not-applicable",
         "method": "GET",
@@ -661,7 +661,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "revokeRTCConnection": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "required",
         "method": "POST",
@@ -671,7 +671,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "getRTCMediaKeys": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "not-applicable",
         "method": "GET",
@@ -681,51 +681,29 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "getRTCConnectionPresence": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "not-applicable",
         "method": "GET",
         "pagination": "none",
         "path": "/rtc/connections/{connection_id}/presence",
     },
-    "createRTCPublication": {
-        "auth_required": true,
-        "grants": [
-            "room.join",
-            "source.use"
-        ],
-        "idempotency": "required",
-        "method": "POST",
-        "pagination": "none",
-        "path": "/rooms/{room_id}/rtc/publications",
-    },
     "endRTCPublication": {
         "auth_required": true,
         "grants": [
-            "room.join"
+            "livekit.room_join"
         ],
         "idempotency": "required",
         "method": "POST",
         "pagination": "none",
         "path": "/rooms/{room_id}/rtc/publications/{publication_id}/end",
     },
-    "updateRTCSubscriptions": {
-        "auth_required": true,
-        "grants": [
-            "room.join",
-            "rtc.subscription.configure"
-        ],
-        "idempotency": "required",
-        "method": "PUT",
-        "pagination": "none",
-        "path": "/rooms/{room_id}/rtc/subscriptions",
-    },
     "createAgentExecution": {
         "auth_required": true,
         "grants": [
-            "room.join",
+            "livekit.room_join",
             "source.use",
-            "signal.audio.subscribe",
+            "livekit.subscribe",
             "agent.execution.create"
         ],
         "idempotency": "required",
@@ -752,17 +730,6 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "POST",
         "pagination": "none",
         "path": "/rooms/{room_id}/agent-executions/{agent_execution_id}/stop",
-    },
-    "updateRTCPacketPolicy": {
-        "auth_required": true,
-        "grants": [
-            "room.join",
-            "rtc.packet.configure"
-        ],
-        "idempotency": "required",
-        "method": "PUT",
-        "pagination": "none",
-        "path": "/rooms/{room_id}/rtc/packet-policy",
     },
 };
 export const ROOM_EVENTS = {

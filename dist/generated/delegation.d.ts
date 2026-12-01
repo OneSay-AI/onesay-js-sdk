@@ -1,5 +1,5 @@
 import type { AppSessionSelector, CreateAppSessionRequest } from "./application-session.ts";
-export declare const DELEGATION_SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+export declare const DELEGATION_SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
 export declare const DELEGATION_LIMITS: {
     readonly max_ttl_seconds: 900;
     readonly max_bindings: 16;
@@ -41,71 +41,37 @@ type ActionRtcConnectionCreateInput = {
     "room_id": string;
     "app_session_id": string;
     "media_encryption"?: "e2ee";
+    "microphone_source_id"?: string;
+    "agent"?: {
+        "mode": "realtime";
+    };
 };
 type ActionRtcConnectionRevokeInput = {
     "connection_id": string;
-};
-type ActionRtcPublicationCreateInput = {
-    "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "source_id": string;
-    "profile": "audio.rtc.v1" | "data.rtc.v1";
-    "media_direction": "input";
 };
 type ActionRtcPublicationEndInput = {
     "room_id": string;
     "publication_id": string;
 };
-type ActionRtcSubscriptionUpdateInput = {
+type ActionAgent_sandboxStartInput = {
     "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "expected_policy_version": number;
-    "publication_ids": Array<string>;
+    "agent_execution_id": string;
+    "kind": "browser" | "computer";
 };
-type ActionRtcPacketPolicyUpdateInput = {
+type ActionAgent_sandboxStopInput = {
     "room_id": string;
-    "app_session_id": string;
-    "connection_id": string;
-    "connection_generation": number;
-    "expected_policy_version": number;
-    "send_topics": Array<string>;
-    "receive_topics": Array<string>;
-    "send_to_participant_ids": Array<string>;
-    "receive_from_participant_ids": Array<string>;
-    "reliable_max_wire_bytes": number;
-    "lossy_max_wire_bytes": number;
-    "packets_per_second": number;
-    "packet_burst": number;
-    "bytes_per_second": number;
-    "byte_burst": number;
-    "streams"?: {
-        "send_topics": Array<string>;
-        "receive_topics": Array<string>;
-        "send_to_participant_ids": Array<string>;
-        "receive_from_participant_ids": Array<string>;
-        "max_stream_bytes": number;
-        "max_duration_ms": number;
-        "max_concurrent_streams": number;
-        "max_stream_ids": number;
-        "max_frames_per_stream": number;
-        "max_wire_bytes": number;
+    "agent_sandbox_session_id": string;
+};
+type ActionAgent_sandboxActionApproveInput = {
+    "room_id": string;
+    "agent_sandbox_session_id": string;
+    "proposal": {
+        "method": "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
+        "origin": string;
+        "path": string;
     };
-    "rpc"?: {
-        "send_methods": Array<string>;
-        "receive_methods": Array<string>;
-        "send_to_participant_ids": Array<string>;
-        "receive_from_participant_ids": Array<string>;
-        "max_payload_bytes": number;
-        "max_duration_ms": number;
-        "max_concurrent_requests": number;
-        "max_request_ids": number;
-        "max_frames_per_request": number;
-        "max_wire_bytes": number;
-    };
+    "proposal_digest": string;
+    "target_version": string | null;
 };
 export type DelegationBinding = {
     "action_id": "room.create";
@@ -171,13 +137,6 @@ export type DelegationBinding = {
     };
     "action_input": ActionRtcConnectionRevokeInput;
 } | {
-    "action_id": "rtc.publication.create";
-    "resource": {
-        "type": "source";
-        "id": string;
-    };
-    "action_input": ActionRtcPublicationCreateInput;
-} | {
     "action_id": "rtc.publication.end";
     "resource": {
         "type": "publication";
@@ -185,19 +144,26 @@ export type DelegationBinding = {
     };
     "action_input": ActionRtcPublicationEndInput;
 } | {
-    "action_id": "rtc.subscription.update";
+    "action_id": "agent_sandbox.start";
     "resource": {
-        "type": "connection";
+        "type": "room";
         "id": string;
     };
-    "action_input": ActionRtcSubscriptionUpdateInput;
+    "action_input": ActionAgent_sandboxStartInput;
 } | {
-    "action_id": "rtc.packet.policy.update";
+    "action_id": "agent_sandbox.stop";
     "resource": {
-        "type": "connection";
+        "type": "room";
         "id": string;
     };
-    "action_input": ActionRtcPacketPolicyUpdateInput;
+    "action_input": ActionAgent_sandboxStopInput;
+} | {
+    "action_id": "agent_sandbox.action.approve";
+    "resource": {
+        "type": "room";
+        "id": string;
+    };
+    "action_input": ActionAgent_sandboxActionApproveInput;
 };
 export type CreateDelegationRequest = {
     "organization_id": string;
@@ -218,7 +184,7 @@ export type CreateStandingDelegationRequest = {
 };
 export type RevokeDelegationRequest = {};
 export type ConsentExecutionBinding = {
-    "operation_id": "createDelegation" | "revokeDelegation" | "createStandingDelegation" | "revokeStandingDelegation" | "rest:createRoom" | "rest:closeRoom" | "rest:cancelTask" | "rest:createAppSession" | "rest:closeAppSession" | "rest:revokeAppSession" | "rest:createRTCConnection" | "rest:revokeRTCConnection" | "rest:createRTCPublication" | "rest:endRTCPublication" | "rest:updateRTCSubscriptions" | "rest:updateRTCPacketPolicy" | "realtime:signal.open" | "realtime:task.cancel";
+    "operation_id": "createDelegation" | "revokeDelegation" | "createStandingDelegation" | "revokeStandingDelegation" | "publishVoiceWidget" | "rest:createRoom" | "rest:closeRoom" | "rest:cancelTask" | "rest:createAppSession" | "rest:closeAppSession" | "rest:revokeAppSession" | "rest:createRTCConnection" | "rest:revokeRTCConnection" | "rest:endRTCPublication" | "rest:createAgentSandboxSession" | "rest:stopAgentSandboxSession" | "rest:approveAgentSandboxAction" | "realtime:signal.open" | "realtime:task.cancel";
     "idempotency_key_digest": string;
 };
 export type DelegationTimestamp = string;
@@ -245,7 +211,7 @@ export type DelegationBindingSnapshot = {
         "id": string;
     };
     "action_input_digest": string;
-    "required_grants": Array<"signal.audio.publish" | "source.use">;
+    "required_grants": Array<"livekit.publish:microphone" | "source.use">;
 } | {
     "action_id": "task.cancel";
     "resource": {
@@ -285,7 +251,7 @@ export type DelegationBindingSnapshot = {
         "id": string;
     };
     "action_input_digest": string;
-    "required_grants": Array<"room.join">;
+    "required_grants": Array<"livekit.room_join">;
 } | {
     "action_id": "rtc.connection.revoke";
     "resource": {
@@ -293,15 +259,7 @@ export type DelegationBindingSnapshot = {
         "id": string;
     };
     "action_input_digest": string;
-    "required_grants": Array<"room.join">;
-} | {
-    "action_id": "rtc.publication.create";
-    "resource": {
-        "type": "source";
-        "id": string;
-    };
-    "action_input_digest": string;
-    "required_grants": Array<"room.join" | "source.use">;
+    "required_grants": Array<"livekit.room_join">;
 } | {
     "action_id": "rtc.publication.end";
     "resource": {
@@ -309,23 +267,31 @@ export type DelegationBindingSnapshot = {
         "id": string;
     };
     "action_input_digest": string;
-    "required_grants": Array<"room.join">;
+    "required_grants": Array<"livekit.room_join">;
 } | {
-    "action_id": "rtc.subscription.update";
+    "action_id": "agent_sandbox.start";
     "resource": {
-        "type": "connection";
+        "type": "room";
         "id": string;
     };
     "action_input_digest": string;
-    "required_grants": Array<"room.join" | "rtc.subscription.configure">;
+    "required_grants": Array<"agent_sandbox.start">;
 } | {
-    "action_id": "rtc.packet.policy.update";
+    "action_id": "agent_sandbox.stop";
     "resource": {
-        "type": "connection";
+        "type": "room";
         "id": string;
     };
     "action_input_digest": string;
-    "required_grants": Array<"room.join" | "rtc.packet.configure">;
+    "required_grants": Array<"agent_sandbox.stop">;
+} | {
+    "action_id": "agent_sandbox.action.approve";
+    "resource": {
+        "type": "room";
+        "id": string;
+    };
+    "action_input_digest": string;
+    "required_grants": Array<"agent_sandbox.action.approve">;
 };
 export type DelegationResource = {
     "id": string;
@@ -356,6 +322,22 @@ export type StandingDelegationResource = {
     "delegate_principal_id": string;
     "purpose": "m1.canonical_action_execution";
     "kind": "own_device_standing";
+    "consent_receipt_id": string;
+    "state": "active" | "revoked";
+    "created_at": string;
+    "revoked_at": string | null;
+    "observed_at": string;
+};
+export type WidgetStandingDelegationResource = {
+    "id": string;
+    "organization_id": string;
+    "project_id": string;
+    "environment_id": string;
+    "delegator_principal_id": string;
+    "delegate_principal_id": string;
+    "voice_widget_id": string;
+    "purpose": "m1.canonical_action_execution";
+    "kind": "own_widget_standing";
     "consent_receipt_id": string;
     "state": "active" | "revoked";
     "created_at": string;
@@ -402,6 +384,7 @@ export declare function parseDelegationBindingSnapshotJSON(wire: string | Uint8A
 export declare function parseDelegationResourceJSON(wire: string | Uint8Array): DelegationResource;
 export declare function parseDelegationResponseJSON(wire: string | Uint8Array): DelegationResponse;
 export declare function parseStandingDelegationResourceJSON(wire: string | Uint8Array): StandingDelegationResource;
+export declare function parseWidgetStandingDelegationResourceJSON(wire: string | Uint8Array): WidgetStandingDelegationResource;
 export declare function parseStandingDelegationResponseJSON(wire: string | Uint8Array): StandingDelegationResponse;
 export declare function parseStandingDelegationDeviceSelectorJSON(wire: string | Uint8Array): StandingDelegationDeviceSelector;
 export declare function parseStandingDelegationListResponseJSON(wire: string | Uint8Array): StandingDelegationListResponse;

@@ -1,4 +1,4 @@
-export declare const RTC_SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+export declare const RTC_SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
 export declare const RTC_CONNECTION_LIMITS: {
     readonly max_material_ttl_seconds: 21600;
     readonly max_wire_bytes: 32768;
@@ -51,6 +51,11 @@ export type RTCConnectionAdmissionResource = {
     "revoked_at": string | null;
     "connection_material": RTCConnectionMaterial;
     "capabilities": RTCConnectionCapabilities;
+    "microphone_publication"?: {
+        "publication_id": RTCPublicationID;
+        "binding_material": RTCPublicationBindingMaterial;
+    };
+    "agent_execution_id"?: AgentExecutionID;
 };
 export type RTCConnectionResponse = {
     "data": RTCConnectionResource;
@@ -284,7 +289,11 @@ export type AgentExecutionResource = {
     "room_id": string;
     "app_session_id": string;
     "mode": "pipeline" | "realtime";
-    "publication_ids": Array<string>;
+    "publication_ids"?: Array<string>;
+    "input_connection"?: {
+        "connection_id": string;
+        "source_id": string;
+    };
     "desired_state": "active" | "stopped";
     "observed_state": "pending" | "running" | "unknown" | "stopped" | "failed";
     "created_at": string;

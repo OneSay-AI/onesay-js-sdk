@@ -1,7 +1,6 @@
 import { OneSayError } from "../errors/onesay-error.ts";
 import type { RTCOperationOptions } from "./client.ts";
 import { invalid, operation } from "./operation.ts";
-import type { RTCStreamWriter } from "./packet-types.ts";
 import type { RTCRuntime, RuntimePacket, RuntimeStreamOptions, RuntimeStreamReader, RuntimeStreamWriter } from "./runtime.ts";
 import type {
   RTCDataMessage,
@@ -15,6 +14,7 @@ import type {
   RTCStockRPCHandler,
   RTCStockStreamOptions,
   RTCStockStreams,
+  RTCStreamWriter,
 } from "./stock-data-types.ts";
 
 const MAX_RELIABLE_PACKET_BYTES = 15_360;

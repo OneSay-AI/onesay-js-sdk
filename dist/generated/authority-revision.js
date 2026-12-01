@@ -1,5 +1,5 @@
-// Generated from canonical specs 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
-export const AUTHORITY_REVISION_SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+// Generated from canonical specs b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7. DO NOT EDIT.
+export const AUTHORITY_REVISION_SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
 export const AUTHORITY_REVISION_MAX = "9223372036854775807";
 export function isAuthorityRevision(value) {
     if (typeof value !== "string" || value.length < 1 || value.length > 19 || value.charAt(0) < "1" || value.charAt(0) > "9")

@@ -14,10 +14,10 @@
 | --- | --- |
 | 语音任务 | Realtime WebSocket传输，提供带类型的事件和错误、确认、积压与重放，以及有上限的重连 |
 | 音频 | 发送你已经采集好的PCM16LE音频；转换工具处理你提供的采样缓冲区 |
-| RTC会话 | 加入房间，按加入令牌权限直接发布浏览器麦克风，接收音频，本地按对端静音或限制订阅权限，可选声明协议2+并在连接时一并准入麦克风，以及关闭会话 |
+| RTC会话 | 连接时一并准入麦克风并加入房间，按加入令牌权限直接发布浏览器麦克风，通过LiveKit默认订阅接收音频，本地按对端静音或限制订阅权限，以及关闭会话 |
 | RTC数据、流、RPC和数据轨道 | 按加入令牌的`canPublishData`权限通过媒体连接直接收发房间数据包、文本与字节流、对端RPC和命名数据轨道，无需额外服务端调用 |
 | AI Agent | 在房间里创建、读取和停止Agent |
-| 中枢API | 环境选择、Token提供器认证、可选接口协议声明和有上限的请求 |
+| 中枢API | 环境选择、Token提供器认证、接口协议5声明（`SPEC_SHA256`）和有上限的请求 |
 
 ## 环境要求
 
@@ -31,7 +31,7 @@
 **这个仓库是私有的**。访问权限由OneSay提供，`npm install`会通过HTTPS用你的Git凭据获取它，这些凭据必须具备该权限（例如在Git凭据助手中保存的GitHub个人访问Token）。
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.1.13
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.2.0
 ```
 
 npm更短的`github:OneSay-AI/onesay-js-sdk`写法通过SSH获取，需要在你的GitHub账号上配置SSH密钥。

@@ -1,7 +1,6 @@
 import { projectSubscribedAgentState } from "./subscribed-agent-state.js";
 import { OneSayError } from "../errors/onesay-error.js";
 import { projectConnectionQuality } from "./quality.js";
-import { joinTokenSubscribes } from "./join-grant-view.js";
 // Internal dependency adapter. The public SDK does not export a native Room;
 // current OneSay admission and business projections belong to the RTC facade.
 // Dynamic import keeps task-only consumers from initializing the media SDK.
@@ -207,11 +206,9 @@ export function adaptNativeRoom(room, sdk) {
         });
     };
     return Object.freeze({
-        // A join token with canSubscribe (a voice room member, an Agent conversation's caller) connects with LiveKit's own defaults
-        // (autoSubscribe true, maxRetries 1, 15 s timeouts), as LiveKit's clients do; every other token is policy-subscribed and sets only
-        // autoSubscribe false: its timeouts and retry are upstream's too.
-        connect: (url, token) => (joinTokenSubscribes(token) ? room.connect(url, token)
-            : room.connect(url, token, { autoSubscribe: false }))
+        // Always connect with LiveKit's own defaults (autoSubscribe true, maxRetries 1, 15 s timeouts);
+        // server-side join token grants enforce every publish/subscribe/data permission.
+        connect: (url, token) => room.connect(url, token)
             .catch((error) => { throw joinRefusal(error, sdk) ?? error; }),
         disconnect: () => room.disconnect(),
         async enableMediaEncryption() {

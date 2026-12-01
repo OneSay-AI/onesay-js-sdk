@@ -18,20 +18,17 @@ export * from "./task/client.ts";
 export type { RTCClient, RTCSession, RTCConnection, RTCSessionState, RTCConnectOptions, RTCMutationOptions, RTCOperationOptions } from "./rtc/client.ts";
 export type { RTCConnectionQuality } from "./rtc/quality.ts";
 export type { RTCRoomPresence, RTCParticipantLeftReason } from "./rtc/presence.ts";
-export type { RTCPublication, RTCAudioPublication, RTCAudioSession, RTCPublishMicrophoneOptions, RTCLocalMicrophone, RTCMicrophoneOptions } from "./rtc/publication-types.ts";
-export type { RTCDataTrackFrame, RTCDataTrackPublication, RTCDataTracks, RTCDataTrackReadOptions, RTCPublishDataTrackOptions,
+export type { RTCPublication, RTCAudioSession, RTCLocalMicrophone, RTCMicrophoneOptions } from "./rtc/publication-types.ts";
+export type { RTCDataTrackFrame, RTCDataTracks, RTCDataTrackReadOptions,
   RTCLocalDataTrack, RTCPublishLocalDataTrackOptions, RTCRemoteDataTrackInfo, RTCSubscribeDataTrackOptions } from "./rtc/data-track-types.ts";
 export * from "./errors/onesay-error.ts";
 export * from "./realtime/connect-plan.ts";
 export * from "./realtime/reconnect-policy.ts";
 export * from "./realtime/client.ts";
 
-export type { RTCSubscriptionPolicy, RTCSetSubscriptionsOptions, RTCAudioSubscriptions, RTCTrackSubscriptionPermissionsOptions } from "./rtc/subscription-types.ts";
-export type { RTCPeerId, RTCDataSendOptions, RTCDataMessage, RTCSessionData, RTCStockStreamOptions, RTCStockByteStreamOptions,
+export type { RTCAudioSubscriptions, RTCTrackSubscriptionPermissionsOptions } from "./rtc/subscription-types.ts";
+export type { RTCPeerId, RTCStreamWriter, RTCDataSendOptions, RTCDataMessage, RTCSessionData, RTCStockStreamOptions, RTCStockByteStreamOptions,
   RTCStockReceivedStream, RTCStockStreams, RTCStockRPCCallOptions, RTCStockRPCRequest, RTCStockRPCHandler, RTCStockRPC } from "./rtc/stock-data-types.ts";
-export type { RTCPackets, RTCPacketPolicy, RTCUpdatePacketPolicyOptions, RTCSessionPackets, RTCSessionPacketPolicyOptions, RTCSendPacketOptions, RTCReceivedPacket,
-  RTCStreamPolicy, RTCSessionStreams, RTCStreamOptions, RTCByteStreamOptions, RTCStreamWriter, RTCReceivedStream,
-  RTCRPCPolicy, RTCSessionRPC, RTCRPCCallOptions, RTCRPCRequest, RTCRPCHandler } from "./rtc/packet-types.ts";
 
 export type { RTCAgents, RTCAgentExecution, RTCAgentPlayback, RTCCreateAgentOptions } from "./rtc/agent-types.ts";
 

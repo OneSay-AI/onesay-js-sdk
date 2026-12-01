@@ -23,14 +23,14 @@ Create a client with `new OneSayClient({ environment, tokenProvider })` and use
 its `rtc` entry. Connect with an existing `roomId`, `appSessionId` and an
 idempotency key. `rtc.connect` returns a OneSay session with `connection`,
 `capabilities`, `state`, `peers`, `microphonePublicationId`, `audio`, `data`,
-`dataTracks` and `close()` (plus deprecated `refresh()`); it never returns native
-objects or connection material. From v0.1.12, `close()` is LiveKit's own
-disconnect: it sends no revoke request, needs no confirmation and returns the
-session's last connection snapshot, whose `state` is not refreshed (it may still
-read `active`); options passed to it are ignored. In v0.1.10 and v0.1.11, `close()` disconnects and then
-revokes the connection, which can ask for the `rtc.connection.revoke` confirmation. When LiveKit reports that the participant
-left and it has not reconnected within about a minute, the connection is ended.
-To end another connection, use `rtc.revoke`. A Consent-required response needs
+`dataTracks` and `close()`; it never returns native objects or connection
+material. `close()` is LiveKit's own disconnect: it sends no revoke request,
+needs no confirmation and returns the session's last connection snapshot, whose
+`state` is not refreshed (it may still read `active`); options passed to it are
+ignored. When LiveKit reports that the participant left and it has not
+reconnected within about a minute, the connection is ended. To query or end a
+connection out of band, use `rtc.get` or `rtc.revoke`; to end an out-of-band
+publication record, use `rtc.endPublication`. A Consent-required response needs
 the Consent confirmation workflow and then a retry.
 
 ```ts
@@ -45,9 +45,9 @@ const session = await client.rtc.connect({
 
 ### Contract protocol declaration and microphone at connect (optional)
 
-By default the SDK operates on contract protocol 1 (`SPEC_SHA256`) and sends no
-`OneSay-Registry-Digest` header. To opt into contract protocol 2 or later, pass
-`contractProtocol` (for example `2`) or `registryDigest` (from
+By default the SDK operates on contract protocol 5 (`SPEC_SHA256`) and sends no
+`OneSay-Registry-Digest` header. To declare a contract protocol explicitly, pass
+`contractProtocol` (for example `5`) or `registryDigest` (from
 `CONTRACT_PROTOCOL_IDENTITIES` / `contractProtocolIdentity`) to
 `new OneSayClient(...)` or `buildBrowserControlRequest(...)` (as well as the
 protocol Consent helpers below). The SDK
@@ -56,39 +56,28 @@ declaration (`createConsentRequest`, `getConsentRequest`,
 `decideConsentRequest`, `createDelegation`, `createRTCConnection`) and refuses
 unknown protocol values before any request.
 
-With `contractProtocol: 2` (or later), pass `microphoneSourceId` on a Human
+By default (contract protocol 5, `SPEC_SHA256`), pass `microphoneSourceId` on a Human
 `client.rtc.connect(...)` call (after creating the AppSession with
-`registry_digest: contractProtocolIdentity(2)` and confirming
+`registry_digest: SPEC_SHA256` and confirming
 `rtc.connection.create` with `microphone_source_id` via
 `normalizeProtocolConsentAction`, `prepareProtocolConsentRequest`,
-`createProtocolConsentRequest`, and `decideProtocolConsentRequest`, which send
-the declared protocol in `OneSay-Registry-Digest` while keeping the Consent JSON
-body `registry_digest` at protocol 1's `SPEC_SHA256`). When the server covers
-the microphone at join admission, `session.microphonePublicationId` holds its
-`pub_` ID (or `null` when the server omits it) and
+`createProtocolConsentRequest`, and `decideProtocolConsentRequest`, which use
+`SPEC_SHA256` as the Consent JSON body `registry_digest` and send
+`OneSay-Registry-Digest` whenever a protocol is explicitly declared). When the
+server covers the microphone at join admission, `session.microphonePublicationId`
+holds its `pub_` ID (or `null` when the server omits it) and
 `session.audio.publishLocalMicrophone()` publishes browser audio directly with
-no extra server call; passing `microphoneSourceId` without `contractProtocol >= 2`
-or together with `delegationId` is rejected locally. For a delegated Device
-connection, the owner names the Device's microphone Source in the
-`rtc.connection.create` Delegation and delegated Consent (using the same
-protocol 2+ Consent helpers with `actor_principal_id: dev_...` and
+no extra server call; passing `microphoneSourceId` with an explicit
+`contractProtocol: 1` or together with `delegationId` is rejected locally. For a
+delegated Device connection, the owner names the Device's microphone Source in
+the `rtc.connection.create` Delegation and delegated Consent (using the same
+protocol Consent helpers with `actor_principal_id: dev_...` and
 `delegation_id: dlg_...`), and the Device calls
 `client.rtc.connect({ roomId, appSessionId, delegationId, idempotencyKey })`
-without `microphoneSourceId` in the request body; under `contractProtocol >= 2`
-the SDK reads the server's covered `microphone_publication` into
-`session.microphonePublicationId` and publishes via
-`session.audio.publishLocalMicrophone()`.
-
-For legacy policy-subscribed sessions, `initialSubscriptions` (deprecated) can
-still be passed to `rtc.connect` with its own idempotency key (`publicationIds`,
-`expectedPolicyVersion`, `idempotencyKey`) sharing the outer deadline and
-cancellation. The SDK validates and copies the selected set before
-any request, obtains connection admission, has the subscription policy
-accepted, then joins. A rejected or expired initial policy never starts the
-join. Omitting the option joins without a receiving policy; an explicit empty
-set receives nobody, except an Agent where `session.capabilities.autoSubscribe`
-is true. The promise resolves only after the join succeeds. An
-accepted policy is the server's intent; it does not confirm that media flows.
+without `microphoneSourceId` in the request body; under default contract
+protocol 5 (or any declared `contractProtocol >= 2`) the SDK reads the server's
+covered `microphone_publication` into `session.microphonePublicationId` and
+publishes via `session.audio.publishLocalMicrophone()`.
 
 If the Room is still being prepared, the Control API accepts the connection
 request (`202`, `state: "preparing"`) and the same key keeps returning that
@@ -97,10 +86,9 @@ again with a derived key (`<key>:ready-<n>`) within the same deadline. A
 delegated request (`delegationId`) is not retried, because the next key needs its
 own Consent; the SDK throws a retryable `resource_state_invalid` error instead.
 
-After an ambiguous result, retry with the original keys and the original
-expected version. The SDK does not retry a failed initial connect, chase policy
-versions or retry authorization. A failure may leave a durable admission: use
-`error.resourceId` to query or revoke it.
+After an ambiguous result, retry with the original key. The SDK does not retry a
+failed initial connect or retry authorization. A failure may leave a durable
+admission: use `error.resourceId` to query or revoke it.
 
 ### Join refusals
 
@@ -108,8 +96,8 @@ When the server refuses the join, `connect` fails with `grant_missing` (403), or
 with `room_closed` (409) when the Room no longer exists. Neither is retryable:
 ask for authorization again before another `connect` (read the Room and the app
 session back, and confirm the Consent again if it is needed). During the join
-itself, `message_invalid` (not retryable) reports that the admission material or
-initial subscription expired or that the Room disconnected during the join, and
+itself, `message_invalid` (not retryable) reports that the admission material
+expired or that the Room disconnected during the join, and
 `resource_state_invalid` (not retryable, type `sdk.rtc_encryption`) reports that
 selected end-to-end encryption could not be enabled. Every other failure of the
 join itself is retryable `client_network_unavailable`: the network or the server
@@ -145,53 +133,38 @@ not retryable. Errors of the requests before the join keep OneSay's own codes.
 
 Device operations use the same short-token client with their Device AppSession
 and server-owned resources. Pass an explicit `delegationId` and the original
-Consent-bound `idempotencyKey` on each delegated connection, publication,
-subscription or Packet policy change. Media operations, including
-`initialSubscriptions`, never inherit the connection's selector. Selecting an ID
-grants nothing: the server checks the original Delegation, Grant, Consent,
-resource scope and remaining lifetime. Agent APIs do not accept the Device
-selector.
+Consent-bound `idempotencyKey` on each delegated connection or out-of-band
+control mutation (`connect`, `revoke`, `endPublication`). Selecting an ID grants
+nothing: the server checks the original Delegation, Grant, Consent, resource
+scope and remaining lifetime. Agent APIs do not accept the Device selector.
 
 To publish a Device's microphone from JavaScript, name the Device's active
 microphone Source in the Device's `rtc.connection.create` Delegation and
-confirm that delegated Consent with `microphone_source_id` under
-`contractProtocol: 2` (via `createProtocolConsentRequest` and
-`decideProtocolConsentRequest`). The Device then calls `client.rtc.connect`
-with `delegationId` and `idempotencyKey` (omitting `microphoneSourceId` in the
-connect request body), reads `session.microphonePublicationId` when declaring
-`contractProtocol: 2` or later, and calls `session.audio.publishLocalMicrophone()`
-with no extra server call. Legacy deprecated `publishMicrophone({ sourceId,
-delegationId })` is not recorded on the stock media server.
+confirm that delegated Consent with `microphone_source_id` (via
+`createProtocolConsentRequest` and `decideProtocolConsentRequest`, using the
+default contract protocol 5 or an explicit `contractProtocol: 5`). The Device
+then calls `client.rtc.connect` with `delegationId` and `idempotencyKey`
+(omitting `microphoneSourceId` in the connect request body), reads
+`session.microphonePublicationId`, and calls
+`session.audio.publishLocalMicrophone()` with no extra server call.
 
 ## Microphone publication
 
 Where the join token permits microphone publishing
-(`session.capabilities.canPublishMicrophone`), prefer
+(`session.capabilities.canPublishMicrophone`), call
 `session.audio.publishLocalMicrophone({ deviceId })`: it captures and publishes
 the browser microphone directly on the media connection with no extra server
 request, and returns `{ state, mute(), unmute(), stop() }`. Calling `stop()`
 stops local capture and unpublishes directly.
 
-For legacy server-admitted publications, `session.audio.publishMicrophone({ sourceId })`
-(deprecated) first requests current OneSay publication authority, then uses the
-browser microphone. `mute`, `unmute` and `end` expose only OneSay resources. Ending, cancellation, deadlines and session
-closure stop local capture; a local success never stands in for a
-server-observed publication or termination. A refused microphone permission
-fails with `client_permission_denied` and a missing microphone with
-`client_device_not_found`; neither is retryable. A microphone held by another
-capture fails with retryable `resource_busy`; the SDK never takes it over or
-stops the other capture. Other capture start failures are retryable
-`client_audio_capture_failed`; a microphone chosen with `deviceId` that is gone is
-one of them. A failed publish, expired binding or refused request keeps its own
-error code.
-
-For new Human audio, the first-use `binding_material.expires_at` is at most 60
-seconds away and within current quota; capture and publication must finish while
-that material is still valid. After it is used, the published microphone keeps
-running until you stop it, the session closes, or the publication or the call
-ends (for example when the money runs out or access is revoked);
-`authorityExpiresAt` bounds admission only. Saved material cannot be refreshed by
-replaying a request.
+Cancellation, deadlines and session closure stop local capture; a local success
+never stands in for a server-observed publication or termination. A refused
+microphone permission fails with `client_permission_denied` and a missing
+microphone with `client_device_not_found`; neither is retryable. A microphone
+held by another capture fails with retryable `resource_busy`; the SDK never
+takes it over or stops the other capture. Other capture start failures are
+retryable `client_audio_capture_failed`; a microphone chosen with `deviceId`
+that is gone is one of them. A failed publish keeps its own error code.
 
 The publisher uses the `audio/opus` profile with RED disabled; codec overrides
 are not exposed. Public types require no native SDK types; there is no public
@@ -199,98 +172,26 @@ AudioNode, AudioWorklet or native Track/Room API.
 
 ## Receiving audio
 
-When `session.capabilities.autoSubscribe` is `true`, LiveKit subscribes the
-session to every member's audio at join; call `session.audio.enablePlayback()`
-from a user gesture to play it. To mute or unmute one remote peer locally
-without a server request, read opaque session-scoped handles from
-`session.peers` (or `session.onPeersChanged`) and call
-`session.audio.setPeerSubscribed(peer, subscribed)`. To restrict which peers can
-subscribe to tracks you publish, call
+LiveKit connects with its stock auto-subscribe defaults and enforces the join
+token's grants server-side. When `session.capabilities.autoSubscribe` is `true`,
+LiveKit subscribes the session to every member's audio at join; call
+`session.audio.enablePlayback()` directly from a user gesture when browser
+playback policy requires it. If `enablePlayback()` fails (the browser refuses,
+or its deadline passes), nothing plays and no subscription ends; calling it
+again plays what you receive. `playbackEnabled` reports local browser playback
+only.
+
+To mute or unmute one remote peer locally without a server request, read opaque
+session-scoped handles from `session.peers` (or `session.onPeersChanged`) and
+call `session.audio.setPeerSubscribed(peer, subscribed)`. To restrict which
+peers can subscribe to tracks you publish, call
 `session.audio.setTrackSubscriptionPermissions({ allowAll, allowedPeers })`.
 
-`session.audio.setSubscriptions({ publicationIds, expectedPolicyVersion })`
-(deprecated) replaces the set of the other participants' publications you receive, through
-current OneSay authority; an empty list stops all of them. Where the join token lets LiveKit subscribe the
-session (`session.capabilities.autoSubscribe`), you receive everyone until your
-first accepted `setSubscriptions`, then, of the other participants, only what
-you named. There, an Agent's audio is not affected by it, whatever you name;
-without `autoSubscribe` you receive an Agent only if the server accepts its
-publication in the set, and today it does not accept that of an Agent started in
-the Room (`resource_state_invalid`). `session.dataTracks.setSubscriptions` is the same call, so
-a set that names only data tracks ends all people's audio.
-
-A call that the server refuses changes nothing there (without `autoSubscribe`, a
-replacement ends the previous selection before the request). Pass your own
-`idempotencyKey`, so that you can repeat a call. If its answer is lost, this side
-cannot know that the server accepted it, and with `autoSubscribe` the previous choice
-stays: repeat it at once with the same `idempotencyKey` and the same
-`expectedPolicyVersion`. The server answers the repeat for about 45 seconds (60 for an
-empty list). After that, call with a new `idempotencyKey` and the version
-`subscriptionPolicy` shows (0 while it is `null`) and, if that is refused with `resource_state_invalid`, with
-another new `idempotencyKey` and that version plus one. A call with another version
-needs a new confirmation.
-
-With `autoSubscribe`, a call can also fail after its answer arrived. If the answer
-cannot be used here (a wrong clock on this device, or the call was aborted or reached
-its deadline as the answer came), everyone you did not name is ended all the same, and
-of those you named only who was already selected goes on playing. If the media keys
-cannot be read, the previous choice stays in effect. In both cases `subscriptionPolicy`
-shows what the server accepted, which is then not what plays: call again with its
-version and a new `idempotencyKey`. With a wrong clock such a call fails again and asks
-for another confirmation each time: correct the clock first. An answer that is not a
-valid one is treated as lost and ends nobody; today that is also the answer for a
-connection whose record has passed. If you still receive someone you left out,
-`session.close()` ends all reception.
-
-Call `session.audio.enablePlayback()` directly from a user gesture when the
-browser requires it. If it fails (the browser refuses, or its deadline passes),
-nothing plays; with `autoSubscribe` no subscription ends, and calling it again
-plays what you receive. Without `autoSubscribe` the selection ends and has to be
-requested again. `playbackEnabled` reports local browser playback only. Closure discards the private native mappings. A
-LiveKit reconnect keeps them, as LiveKit's own client keeps its subscriptions:
-a resumed session keeps every selected publication, and when LiveKit rebuilds a
-selected publication (a full reconnect) or its sender republishes it, the SDK
-selects it again with no new request. The server still decides delivery: today
-it admits a rebuilt or republished subscription only within the first-use
-window (about 60 seconds after the request), so after that window a full
-reconnect or a republish can leave a selected publication silent until you
-request the subscriptions again.
-
-When `initialSubscriptions` is omitted, the server may keep one bounded first
-preparation for the live connection. The first explicit nonempty
-`setSubscriptions` uses it once. An accepted empty policy receives nobody (except
-an Agent with `autoSubscribe`); it is not a deferred permission. Replacement, expiry, reconnect and closure invalidate it.
-The SDK does not retry authorization or chase policy versions.
-
-### Subscription first use and original authority
-
-For eligible new Human audio subscriptions, the server separates short first-use
-subscription material from the original authority ceiling. The SDK applies that
-distinction only to a nonempty audio-only selection; empty, DataTrack and mixed
-selections keep their joint deadline. First-use material must be live, at most
-60 seconds away, and no later than the policy authority or the original
-connection expiry.
-
-Initial subscription material is checked before and after the join. A late
-first mapping of a publication never selected cannot use expired material. An
-already selected mapping stays attached, and follows a rebuilt or republished
-publication with the same accepted binding, until the session closes or the
-server ends it; current quota, Grant, Consent, revocation and (for a new native
-subscription) the first-use window above still decide whether media is
-permitted. Saved material is never renewed locally.
-
 After a successful join, no local timer ends the session: it lasts until you
-close it or the server disconnects it. The connection's `expiresAt` and the short
-connection material bound the join only and are checked at every initial join
-step. `session.refresh()` ends the session only when the read says the
-connection is revoking, revoked or closed, when the answer is not this
-connection, or when the answer says the connection or its access is gone:
-`resource_not_found`, `room_closed`, `resource_owner_mismatch`,
-`project_environment_mismatch`, `principal_suspended`, `device_revoked`,
-`app_session_revoked` or `app_session_closed`. Any other failure is thrown and
-the call continues: a network error, a cancellation, an invalid argument, a 5xx,
-408 or 429 answer, a reply that is not a OneSay error (such as a gateway's error
-page), and any 401 about your own credential, which the call does not depend on.
+close it or the server disconnects it. The connection's `expiresAt` and the
+short connection material bound the join only and are checked at every initial
+join step. Observe `session.onStateChanged` for `"closed"` disconnects, or call
+`client.rtc.get(connectionId)` out of band to inspect durable server state.
 
 ## Direct Room data, streams, RPC and data tracks
 
@@ -308,29 +209,12 @@ with no extra server requests after join:
   byte streams with optional `peers` targeting (broadcast when omitted).
 - **RPC (`session.data.rpc`):** `call({ method, peer, payload, timeoutMs? })`
   and `register(method, handler)` invoke and handle peer RPC directly with opaque
-  `RTCPeerId` handles.
+  `RTCPeerId` handles. An RPC reply is not a durable Action receipt; authorize
+  privileged Actions separately.
 - **Data tracks (`session.dataTracks`):** `publishTrack({ name })` publishes a
   named local track (`{ name, state, push(), flush(), stop() }`),
   `listRemoteTracks()` and `onRemoteTracksChanged` list remote non-E2EE tracks,
   and `subscribeTrack({ peer, name, bufferSize?, signal? })` reads frames.
-
-## Explicit RTC RPC (deprecated)
-
-Packets, streams and RPC share one explicit connection policy. The short-lived
-packet material must still be live when that policy is first installed. After
-installation, the policy lasts until the session closes or the policy is
-replaced; material expiry alone does not reset an active writer, handler, rate
-budget or invocation limit. A peer replacement or revocation ends it. A LiveKit
-reconnect keeps the policy and its peer mapping (usable again once the session
-is `connected`), but stops in-flight packets, streams and RPC calls and drops
-your stream and RPC handlers; register them again (no new request is needed).
-The server's rolling quota checks still apply and may stop traffic. The SDK
-neither renews authority nor fetches fresh material automatically.
-
-`session.packets.rpc` exposes `register(method, handler)` and `call(options)`
-under that packet and RPC policy. Packet or stream rights never grant RPC or
-Action authority, and an RPC reply is not a durable Action receipt. Authorize
-each Action separately.
 
 ## Explicit RTC Agents
 
@@ -402,8 +286,7 @@ Read `session.state` for the current local lifecycle state and subscribe with
 `connected`, `reconnecting` and `closed`; registering does not call the
 listener. The SDK reconnects automatically.
 
-Notifications run in one pending microtask after the SDK's own event handling,
-so packet and subscription invalidation happens before your listeners run.
+Notifications run in one pending microtask after the SDK's own event handling.
 Several quick changes may coalesce to the latest state; this is a UI
 observation, not a complete event log.
 
@@ -433,16 +316,15 @@ with `resource_state_invalid` (`sdk.rtc_encryption`) before admission and never
 joins unencrypted. After admission it reads
 `GET /v1/rtc/connections/{id}/media-keys`, installs the issued per-participant
 keys before joining, enables encryption after joining, installs the sender key
-before each microphone publication and the receiver keys before each accepted
-subscription, and reads the keys again every 15 seconds. Each read re-checks
-current server authority. A read that fails or is denied, or a lapse of the issued
-coverage, does not close the session: the keys already installed stay, the SDK goes
-on reading, and frames under a key it does not have are not heard until the next
-good read. Access ends when OneSay removes the participant. Keys rotate every 30 seconds, so a revoked member cannot obtain keys
+before each microphone publication, and reads the keys again every 15 seconds.
+Each read re-checks current server authority. A read that fails or is denied, or
+a lapse of the issued coverage, does not close the session: the keys already
+installed stay, the SDK goes on reading, and frames under a key it does not have
+are not heard until the next good read. Access ends when OneSay removes the
+participant. Keys rotate every 30 seconds, so a revoked member cannot obtain keys
 for media sent more than about 60 seconds after revocation.
 `session.capabilities.e2ee` is `true` only in this mode; the server capability
-alone only advertises support. A connection without encryption cannot select an
-encrypted publication.
+alone only advertises support.
 
 Other fields such as `e2ee`, `encryption`, `keyProvider` or native Room options
 are rejected before any token lookup, Control request or connection. Do not send
@@ -453,24 +335,12 @@ keys in RTC options or metadata. ESP32 devices report `e2ee: false`.
 Read `session.audio.agentStates`. Each immutable observation contains a
 `publicationId`, a publication `generation`, a `sourceId` and a reported state:
 `initializing`, `idle`, `listening`, `thinking`, `speaking` or `unknown`. No
-native identity or metadata is returned. The list has two kinds of entries:
-
-- The audio publications you selected with `setSubscriptions` (or at `connect`),
-  each with its public ids. Missing, ambiguous, non-Agent or replaced
-  participants and publications report `unknown`.
-- When the join token lets this session hear the others
-  (`session.capabilities.autoSubscribe`), LiveKit subscribes it at the join, and
-  each Agent audio it is subscribed to that you did not select is listed as
-  well: with an empty `publicationId` and `sourceId` and generation 0, because
-  LiveKit's subscription names no OneSay publication. Read
-  `client.rtc.agents.get` for the Agent's execution. Such an entry is never
-  `unknown`: an Agent that has reported no state yet, and any other participant,
-  is not listed. At most eight are.
-
-`setSubscriptions` does not end an Agent's audio there, so an Agent you no longer
-name moves from the first kind to the second. An entry goes when the Agent leaves
-or is unsubscribed; the entry of a publication you no longer name goes when the
-next selection is accepted. A closed session returns an empty array.
+native identity or metadata is returned. Because LiveKit's own subscription
+names no OneSay publication, each subscribed Agent audio entry carries an empty
+`publicationId` and `sourceId` and generation 0 (read `client.rtc.agents.get`
+for the Agent's execution). An Agent that has reported no state yet, and any
+other participant, is not listed. At most eight are. An entry goes when the
+Agent leaves or is unsubscribed; a closed session returns an empty array.
 
 Use `session.audio.onAgentStatesChanged(listener)` for later changes and call the
 returned function to unsubscribe. Registering does not deliver an initial event.
@@ -482,8 +352,7 @@ returned snapshot stays immutable and may be stale.
 These observations are untrusted UI hints. They cannot start or stop an Agent,
 grant access, change model selection, charge Usage or prove that a person heard
 audio. Use the Agent execution and Action APIs for server authority, and the
-playback readback for its separately timed facts. An accepted policy change
-cannot restore a revoked connection.
+playback readback for its separately timed facts.
 
 ## Task audio and resume
 

@@ -10,7 +10,7 @@
 
 - OneSay账号和项目，并有Agent额度，以及OneSay提供给你的中枢API和Realtime地址。
 - 已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取，绝不能是API密钥（见[README](../README.zh-CN.md#快速入门)）。浏览器绝不能持有平台密钥。目前还不支持在你自己的页面上登录，请随账号向OneSay咨询。
-- 通过控制台或API创建的房间、AppSession（如在连接时通过协议2准入麦克风，创建AppSession时传入`registry_digest: contractProtocolIdentity(2)`）和麦克风的音频源。
+- 通过控制台或API创建的房间、AppSession（默认使用接口协议5的`SPEC_SHA256`创建）和麦克风的音频源。
 
 ## 1. 创建客户端
 
@@ -21,7 +21,6 @@ setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl })
 
 const client = new OneSayClient({
   environment: "custom",
-  contractProtocol: 2,
   tokenProvider: async () => fetchTokenFromYourServer(),
 });
 ```
@@ -42,7 +41,7 @@ const session = await client.rtc.connect({
 const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-使用`contractProtocol: 2`和`microphoneSourceId`时，连接准入会在加入时一并覆盖麦克风，并在`session.microphonePublicationId`上返回它的ID。如果`connect`要求对带`microphone_source_id`的协议2 `rtc.connection.create`进行用户同意确认，请使用带`contractProtocol: 2`的`createProtocolConsentRequest`和`decideProtocolConsentRequest`完成确认，然后用同一个Key重试。随后`publishLocalMicrophone()`直接采集并发布浏览器麦克风，无需额外服务端请求。（对于协议1的AppSession，请省略`contractProtocol`和`microphoneSourceId`，并改用已弃用的`session.audio.publishMicrophone({ sourceId })`。）
+传入`microphoneSourceId`时，连接准入会在加入时一并覆盖麦克风，并在`session.microphonePublicationId`上返回它的ID。如果`connect`要求对带`microphone_source_id`的`rtc.connection.create`进行用户同意确认，请使用`createProtocolConsentRequest`和`decideProtocolConsentRequest`完成确认，然后用同一个Key重试。随后`publishLocalMicrophone()`直接采集并发布浏览器麦克风，无需额外服务端请求。
 
 ## 3. 启动Agent
 
@@ -71,7 +70,7 @@ const agent = await client.rtc.agents.create({
 await session.audio.enablePlayback();
 ```
 
-`session.capabilities.autoSubscribe`为`true`时，LiveKit会把Agent的声音送到你的连接，由SDK播放：不需要等待Agent，也不需要选择它的声音。`autoSubscribe`为`false`时，页面听不到Agent：目前，对在房间里启动的Agent调用`setSubscriptions`会被拒绝。请用`client.rtc.agents.get`读取Agent，最多每2秒一次。
+LiveKit通过默认订阅把Agent的声音送到你的连接，由SDK直接播放：不需要等待Agent，也不需要额外的服务端订阅请求。请用`client.rtc.agents.get`读取Agent，最多每2秒一次。
 
 ## 5. 停止和关闭
 

@@ -4,7 +4,6 @@ import type { AudioPublicationHandle, PacketParticipantHandle, PlaybackHandle, R
   RuntimeRPCRequest, RuntimeStreamOptions, RuntimeStreamReader, RuntimeStreamWriter, DataPublicationHandle, RuntimeDataFrame } from "./runtime.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
 import { projectConnectionQuality } from "./quality.ts";
-import { joinTokenSubscribes } from "./join-grant-view.ts";
 import type { RTCPeerId } from "./stock-data-types.ts";
 
 // Internal dependency adapter. The public SDK does not export a native Room;
@@ -197,11 +196,9 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
     });
   };
   return Object.freeze({
-    // A join token with canSubscribe (a voice room member, an Agent conversation's caller) connects with LiveKit's own defaults
-    // (autoSubscribe true, maxRetries 1, 15 s timeouts), as LiveKit's clients do; every other token is policy-subscribed and sets only
-    // autoSubscribe false: its timeouts and retry are upstream's too.
-    connect: (url: string, token: string) => (joinTokenSubscribes(token) ? room.connect(url, token)
-      : room.connect(url, token, { autoSubscribe: false }))
+    // Always connect with LiveKit's own defaults (autoSubscribe true, maxRetries 1, 15 s timeouts);
+    // server-side join token grants enforce every publish/subscribe/data permission.
+    connect: (url: string, token: string) => room.connect(url, token)
       .catch((error: unknown) => { throw joinRefusal(error, sdk) ?? error; }),
     disconnect: () => room.disconnect(),
     async enableMediaEncryption() {

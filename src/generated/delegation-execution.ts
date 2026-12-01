@@ -1,4 +1,4 @@
-// Generated from canonical Delegation specs 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
+// Generated from canonical Delegation specs b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7. DO NOT EDIT.
 // Selection metadata only; no current authentication, permission, Consent or revocation authority.
 export const DELEGATION_EXECUTION_SELECTION = {
   "rest": {
@@ -19,10 +19,10 @@ export function delegationExecutionAction(transport: string, operation: string):
       case "revokeAppSession": return "app.session.revoke";
       case "createRTCConnection": return "rtc.connection.create";
       case "revokeRTCConnection": return "rtc.connection.revoke";
-      case "createRTCPublication": return "rtc.publication.create";
       case "endRTCPublication": return "rtc.publication.end";
-      case "updateRTCSubscriptions": return "rtc.subscription.update";
-      case "updateRTCPacketPolicy": return "rtc.packet.policy.update";
+      case "createAgentSandboxSession": return "agent_sandbox.start";
+      case "stopAgentSandboxSession": return "agent_sandbox.stop";
+      case "approveAgentSandboxAction": return "agent_sandbox.action.approve";
     }
     return undefined;
     case "realtime": switch (operation) {

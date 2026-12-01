@@ -1,6 +1,6 @@
-// Generated from canonical specs 9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf. DO NOT EDIT.
+// Generated from canonical specs b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7. DO NOT EDIT.
 import type { AuthorityRevision } from "./authority-revision.js";
-export const APPLICATION_SESSION_SPEC_SHA256 = "9b51fe333df7b3136d2eb20bc0725b810663a40bf66dc62ae234d1f593d850bf";
+export const APPLICATION_SESSION_SPEC_SHA256 = "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
 export const APPLICATION_SESSION_CONTRACT_DEPENDENCIES = {
   "device": {
     "symbol": "device"
@@ -42,7 +42,7 @@ export const APPLICATION_SESSION_LIMITS = {
   "expiry_boundary": "now-greater-than-or-equal-to-expiry",
   "limit_overflow": "reject-no-truncation"
 } as const;
-export type DeviceCapabilityReport = { "protocol_version": "1"; "registry_digest": string; "capabilities": Array<{ "id": "audio.input"; "state": "present" | "absent" | "unknown" | "degraded"; "signal_profiles": Array<"audio.pcm_s16le.v1"> }> };
+export type DeviceCapabilityReport = { "protocol_version": "5"; "registry_digest": string; "capabilities": Array<{ "id": "audio.input"; "state": "present" | "absent" | "unknown" | "degraded"; "signal_profiles": Array<"audio.pcm_s16le.v1"> }> };
 export type RegistryDigest = string;
 export type AuthorityTimestamp = string;
 export type DeviceCapabilityResource = { "device_id": string; "project_id": string; "environment_id": string; "report": DeviceCapabilityReport; "revision": AuthorityRevision; "accepted_at": string; "expires_at": string; "content_sha256": string; "evidence_kind": "authenticated-device-self-report" };
@@ -160,7 +160,7 @@ const wireDefinitions: Record<string, WireSchema> = {
     "properties": {
       "protocol_version": {
         "type": "string",
-        "const": "1"
+        "const": "5"
       },
       "registry_digest": {
         "type": "string",
