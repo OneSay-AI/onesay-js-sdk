@@ -8,6 +8,7 @@ export declare const CONTRACT_PROTOCOL_IDENTITIES: Readonly<{
     readonly 3: "c9b916e050fc3a91e086ee2b8ea6dc49d5ca6fe5dc70eb66422df07750f17cbe";
     readonly 4: "7b6208391d017afd946df1f141590365c6c8f66d178eefdda04bf5f0ea257f72";
     readonly 5: "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7";
+    readonly 6: "a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b";
 }>;
 export type ContractProtocolVersion = keyof typeof CONTRACT_PROTOCOL_IDENTITIES;
 export interface ContractProtocolOptions {

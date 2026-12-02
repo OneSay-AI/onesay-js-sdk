@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
     "ping"
 ];
 export const SDK_PACKAGE_NAME = "@onesay/sdk";
-export const SDK_PACKAGE_VERSION = "0.2.0";
+export const SDK_PACKAGE_VERSION = "0.3.0";
 export const SDK_PACKAGE_LICENSE = "Apache-2.0";
 export const SDK_ENVIRONMENTS = {
     "production": {
@@ -731,6 +731,250 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "pagination": "none",
         "path": "/rooms/{room_id}/agent-executions/{agent_execution_id}/stop",
     },
+    "startAgentCall": {
+        "auth_required": true,
+        "grants": [
+            "agent.call.start"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-calls",
+    },
+    "joinAgentCall": {
+        "auth_required": false,
+        "grants": [],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-calls/join",
+    },
+    "createAgentDefinition": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-definitions",
+    },
+    "listAgentDefinitions": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/agent-definitions",
+    },
+    "getAgentDefinition": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "none",
+        "path": "/agent-definitions/{agent_definition_id}",
+    },
+    "updateAgentDefinition": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.manage"
+        ],
+        "idempotency": "required",
+        "method": "PUT",
+        "pagination": "none",
+        "path": "/agent-definitions/{agent_definition_id}",
+    },
+    "listAgentDefinitionVersions": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.read"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/agent-definitions/{agent_definition_id}/versions",
+    },
+    "setAgentDefinitionBrainSecret": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.manage"
+        ],
+        "idempotency": "required",
+        "method": "PUT",
+        "pagination": "none",
+        "path": "/agent-definitions/{agent_definition_id}/brain-secret",
+    },
+    "clearAgentDefinitionBrainSecret": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.manage"
+        ],
+        "idempotency": "required",
+        "method": "DELETE",
+        "pagination": "none",
+        "path": "/agent-definitions/{agent_definition_id}/brain-secret",
+    },
+    "archiveAgentDefinition": {
+        "auth_required": true,
+        "grants": [
+            "agent.definition.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-definitions/{agent_definition_id}/archive",
+    },
+    "sayAgentExecution": {
+        "auth_required": true,
+        "grants": [
+            "agent.control.say"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/rooms/{room_id}/agent-executions/{agent_execution_id}/say",
+    },
+    "registerAgentCallApplication": {
+        "auth_required": true,
+        "grants": [
+            "application.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/environments/{environment_id}/agent-call-applications",
+    },
+    "revokeAgentCallApplication": {
+        "auth_required": true,
+        "grants": [
+            "application.manage"
+        ],
+        "idempotency": "required",
+        "method": "DELETE",
+        "pagination": "none",
+        "path": "/environments/{environment_id}/agent-call-applications/{application_id}",
+    },
+    "grantVisitorContentConsent": {
+        "auth_required": false,
+        "grants": [],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-calls/visitor-consent/grant",
+    },
+    "withdrawVisitorContentConsent": {
+        "auth_required": false,
+        "grants": [],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-calls/visitor-consent/withdraw",
+    },
+    "grantAgentCallVisitorContentConsent": {
+        "auth_required": true,
+        "grants": [
+            "agent.call.start"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-calls/{agent_call_link_id}/visitor-consent/grant",
+    },
+    "withdrawAgentCallVisitorContentConsent": {
+        "auth_required": true,
+        "grants": [
+            "agent.call.start"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/agent-calls/{agent_call_link_id}/visitor-consent/withdraw",
+    },
+    "createWebhookEndpoint": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/webhook-endpoints",
+    },
+    "listWebhookEndpoints": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "cursor",
+        "path": "/webhook-endpoints",
+    },
+    "getWebhookEndpoint": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "none",
+        "path": "/webhook-endpoints/{webhook_endpoint_id}",
+    },
+    "updateWebhookEndpoint": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "required",
+        "method": "PATCH",
+        "pagination": "none",
+        "path": "/webhook-endpoints/{webhook_endpoint_id}",
+    },
+    "deleteWebhookEndpoint": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "required",
+        "method": "DELETE",
+        "pagination": "none",
+        "path": "/webhook-endpoints/{webhook_endpoint_id}",
+    },
+    "rotateWebhookEndpointSecret": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/webhook-endpoints/{webhook_endpoint_id}/rotate-secret",
+    },
+    "disableWebhookEndpoint": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/webhook-endpoints/{webhook_endpoint_id}/disable",
+    },
+    "enableWebhookEndpoint": {
+        "auth_required": true,
+        "grants": [
+            "webhook.manage"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/webhook-endpoints/{webhook_endpoint_id}/enable",
+    }
 };
 export const ROOM_EVENTS = {
     "Connected": "room.connected",

@@ -2,6 +2,22 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.3.0（预览版）
+
+### 新增
+
+- **访客AI Agent通话门面与访客内容同意辅助方法。** `connectGuestAgentCall`支持浏览器访客免账号登录、零浏览器API密钥加入AI Agent通话，提供客户后端`tokenSource`模式（推荐）与直接通话链接模式（`baseUrl`、`joinSecret`、`displayName`）。返回的`GuestAgentCallSession`内置有上限的自动完全重连、房间关闭或删除时干净终止、零额外服务端请求的本地Agent音频静音（`setAgentAudioMuted`）、实时`agentState`与单调`contentConsent`状态观察，以及会话绑定的`grantContentConsent()` / `withdrawContentConsent()`。独立的`grantVisitorContentConsent`和`withdrawVisitorContentConsent`可在不发送`Authorization`头的情况下直接从访客席位更新同意状态，支持传入`protocolDigest: CONTRACT_PROTOCOL_IDENTITIES[6]`并在本地拒绝协议1至5的摘要。
+- **可选接口协议6支持与服务端中枢操作。** `CONTRACT_PROTOCOL_IDENTITIES[6]`（`a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b`）、`contractProtocolIdentity(6)`和`CONTRACT_PROTOCOL_DECLARATION_OPERATIONS`现已加入接口协议6及其公开API操作（以及`startAgentCall`和`joinAgentCall`）。`SDK_PUBLIC_API_OPERATIONS`、`GRANTS`和`ERROR_CODES`完整包含Agent定义管理（`createAgentDefinition`、`listAgentDefinitions`、`getAgentDefinition`、`updateAgentDefinition`、`listAgentDefinitionVersions`、`setAgentDefinitionBrainSecret`、`clearAgentDefinitionBrainSecret`、`archiveAgentDefinition`）、Agent语音控制（`sayAgentExecution`）、通话应用注册（`registerAgentCallApplication`、`revokeAgentCallApplication`）、`startAgentCall`、`joinAgentCall`、访客内容同意（`grantVisitorContentConsent`、`withdrawVisitorContentConsent`、`grantAgentCallVisitorContentConsent`、`withdrawAgentCallVisitorContentConsent`）以及Webhook端点管理（`createWebhookEndpoint`、`listWebhookEndpoints`、`getWebhookEndpoint`、`updateWebhookEndpoint`、`deleteWebhookEndpoint`、`rotateWebhookEndpointSecret`、`disableWebhookEndpoint`、`enableWebhookEndpoint`）。向`ServerControlClient`、`BrowserControlClient`、`OneSayClient`、`buildServerControlRequest`或`buildBrowserControlRequest`传入`{ contractProtocol: 6 }`（或`{ registryDigest: CONTRACT_PROTOCOL_IDENTITIES[6] }`），即可在支持协议声明的操作上自动携带`OneSay-Registry-Digest`请求头。
+
+### 变更
+
+- **接口协议5继续作为默认协议，保持完全向后兼容。** 省略`contractProtocol`与`registryDigest`时，`SPEC_SHA256`仍保持为接口协议5（`b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7`）且不发送`OneSay-Registry-Digest`头，0.2.0调用方无需修改即可继续使用。
+- **运行环境要求不变。** `livekit-client`仍为2.22.3，最低运行环境仍为Node.js 22.12或更高版本（`engines`；我用Node.js 24测试）。
+
+### 已知问题
+
+- `mute()`或`unmute()`失败时，麦克风的发布会结束：请重新发布。
+
 ## 0.2.0（预览版）
 
 ### 破坏性变更

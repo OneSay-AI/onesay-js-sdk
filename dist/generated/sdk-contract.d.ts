@@ -98,7 +98,7 @@ export declare const REALTIME_CONTROL_ENVELOPE: {
 export declare const REALTIME_SERVER_EVENT_NAMES: readonly ["connection.welcome", "connection.resumed", "connection.resume_rejected", "connection.closing", "room.joined", "room.left", "participant.joined", "participant.left", "signal.opened", "audio.ack", "signal.ended", "signal.failed", "task.created", "task.started", "artifact.delta", "artifact.finalized", "task.completed", "task.failed", "task.cancelled", "pong", "error"];
 export declare const REALTIME_CLIENT_MESSAGE_NAMES: readonly ["room.join", "room.leave", "signal.open", "signal.end", "task.create", "task.cancel", "ping"];
 export declare const SDK_PACKAGE_NAME: "@onesay/sdk";
-export declare const SDK_PACKAGE_VERSION: "0.2.0";
+export declare const SDK_PACKAGE_VERSION: "0.3.0";
 export declare const SDK_PACKAGE_LICENSE: "Apache-2.0";
 export declare const SDK_ENVIRONMENTS: Record<"production" | "custom", {
     controlApi: string;
@@ -546,6 +546,206 @@ export declare const SDK_PUBLIC_API_OPERATIONS: {
         readonly method: "POST";
         readonly pagination: "none";
         readonly path: "/rooms/{room_id}/agent-executions/{agent_execution_id}/stop";
+    };
+    readonly startAgentCall: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.call.start"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-calls";
+    };
+    readonly joinAgentCall: {
+        readonly auth_required: false;
+        readonly grants: readonly [];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-calls/join";
+    };
+    readonly createAgentDefinition: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-definitions";
+    };
+    readonly listAgentDefinitions: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "cursor";
+        readonly path: "/agent-definitions";
+    };
+    readonly getAgentDefinition: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "none";
+        readonly path: "/agent-definitions/{agent_definition_id}";
+    };
+    readonly updateAgentDefinition: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.manage"];
+        readonly idempotency: "required";
+        readonly method: "PUT";
+        readonly pagination: "none";
+        readonly path: "/agent-definitions/{agent_definition_id}";
+    };
+    readonly listAgentDefinitionVersions: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.read"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "cursor";
+        readonly path: "/agent-definitions/{agent_definition_id}/versions";
+    };
+    readonly setAgentDefinitionBrainSecret: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.manage"];
+        readonly idempotency: "required";
+        readonly method: "PUT";
+        readonly pagination: "none";
+        readonly path: "/agent-definitions/{agent_definition_id}/brain-secret";
+    };
+    readonly clearAgentDefinitionBrainSecret: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.manage"];
+        readonly idempotency: "required";
+        readonly method: "DELETE";
+        readonly pagination: "none";
+        readonly path: "/agent-definitions/{agent_definition_id}/brain-secret";
+    };
+    readonly archiveAgentDefinition: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.definition.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-definitions/{agent_definition_id}/archive";
+    };
+    readonly sayAgentExecution: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.control.say"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/rooms/{room_id}/agent-executions/{agent_execution_id}/say";
+    };
+    readonly registerAgentCallApplication: {
+        readonly auth_required: true;
+        readonly grants: readonly ["application.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/environments/{environment_id}/agent-call-applications";
+    };
+    readonly revokeAgentCallApplication: {
+        readonly auth_required: true;
+        readonly grants: readonly ["application.manage"];
+        readonly idempotency: "required";
+        readonly method: "DELETE";
+        readonly pagination: "none";
+        readonly path: "/environments/{environment_id}/agent-call-applications/{application_id}";
+    };
+    readonly grantVisitorContentConsent: {
+        readonly auth_required: false;
+        readonly grants: readonly [];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-calls/visitor-consent/grant";
+    };
+    readonly withdrawVisitorContentConsent: {
+        readonly auth_required: false;
+        readonly grants: readonly [];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-calls/visitor-consent/withdraw";
+    };
+    readonly grantAgentCallVisitorContentConsent: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.call.start"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-calls/{agent_call_link_id}/visitor-consent/grant";
+    };
+    readonly withdrawAgentCallVisitorContentConsent: {
+        readonly auth_required: true;
+        readonly grants: readonly ["agent.call.start"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/agent-calls/{agent_call_link_id}/visitor-consent/withdraw";
+    };
+    readonly createWebhookEndpoint: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints";
+    };
+    readonly listWebhookEndpoints: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "cursor";
+        readonly path: "/webhook-endpoints";
+    };
+    readonly getWebhookEndpoint: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "not-applicable";
+        readonly method: "GET";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints/{webhook_endpoint_id}";
+    };
+    readonly updateWebhookEndpoint: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "required";
+        readonly method: "PATCH";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints/{webhook_endpoint_id}";
+    };
+    readonly deleteWebhookEndpoint: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "required";
+        readonly method: "DELETE";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints/{webhook_endpoint_id}";
+    };
+    readonly rotateWebhookEndpointSecret: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints/{webhook_endpoint_id}/rotate-secret";
+    };
+    readonly disableWebhookEndpoint: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints/{webhook_endpoint_id}/disable";
+    };
+    readonly enableWebhookEndpoint: {
+        readonly auth_required: true;
+        readonly grants: readonly ["webhook.manage"];
+        readonly idempotency: "required";
+        readonly method: "POST";
+        readonly pagination: "none";
+        readonly path: "/webhook-endpoints/{webhook_endpoint_id}/enable";
     };
 };
 export declare const ROOM_EVENTS: {

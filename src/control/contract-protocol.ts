@@ -12,6 +12,7 @@ export const CONTRACT_PROTOCOL_IDENTITIES = Object.freeze({
   3: "c9b916e050fc3a91e086ee2b8ea6dc49d5ca6fe5dc70eb66422df07750f17cbe",
   4: "7b6208391d017afd946df1f141590365c6c8f66d178eefdda04bf5f0ea257f72",
   5: SPEC_SHA256,
+  6: "a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b",
 } as const);
 
 export type ContractProtocolVersion = keyof typeof CONTRACT_PROTOCOL_IDENTITIES;
@@ -30,11 +31,36 @@ export type ContractProtocolDeclaration = Readonly<{
 
 /** Released SDK operations that admit the OneSay-Registry-Digest protocol declaration header. */
 export const CONTRACT_PROTOCOL_DECLARATION_OPERATIONS: ReadonlySet<SdkPublicApiOperationId> = new Set<SdkPublicApiOperationId>([
+  "archiveAgentDefinition",
+  "clearAgentDefinitionBrainSecret",
+  "createAgentDefinition",
   "createConsentRequest",
   "createDelegation",
   "createRTCConnection",
+  "createWebhookEndpoint",
   "decideConsentRequest",
+  "deleteWebhookEndpoint",
+  "disableWebhookEndpoint",
+  "enableWebhookEndpoint",
+  "getAgentDefinition",
   "getConsentRequest",
+  "getWebhookEndpoint",
+  "grantAgentCallVisitorContentConsent",
+  "grantVisitorContentConsent",
+  "joinAgentCall",
+  "listAgentDefinitionVersions",
+  "listAgentDefinitions",
+  "listWebhookEndpoints",
+  "registerAgentCallApplication",
+  "revokeAgentCallApplication",
+  "rotateWebhookEndpointSecret",
+  "sayAgentExecution",
+  "setAgentDefinitionBrainSecret",
+  "startAgentCall",
+  "updateAgentDefinition",
+  "updateWebhookEndpoint",
+  "withdrawAgentCallVisitorContentConsent",
+  "withdrawVisitorContentConsent",
 ]);
 
 const PROTOCOL_BY_DIGEST: ReadonlyMap<string, ContractProtocolVersion> = new Map(

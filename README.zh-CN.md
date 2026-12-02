@@ -17,7 +17,8 @@
 | RTC会话 | 连接时一并准入麦克风并加入房间，按加入令牌权限直接发布浏览器麦克风，通过LiveKit默认订阅接收音频，本地按对端静音或限制订阅权限，以及关闭会话 |
 | RTC数据、流、RPC和数据轨道 | 按加入令牌的`canPublishData`权限通过媒体连接直接收发房间数据包、文本与字节流、对端RPC和命名数据轨道，无需额外服务端调用 |
 | AI Agent | 在房间里创建、读取和停止Agent |
-| 中枢API | 环境选择、Token提供器认证、接口协议5声明（`SPEC_SHA256`）和有上限的请求 |
+| 访客AI Agent通话 | 用`connectGuestAgentCall`让浏览器访客免登录接入AI Agent通话（支持后端`tokenSource`或直接通话链接模式，浏览器不持有API密钥），支持本地静音Agent音频、自动重连，以及实时观察和更新访客内容同意（`grantVisitorContentConsent`、`withdrawVisitorContentConsent`） |
+| 中枢API | 环境选择、Token提供器与服务端凭据认证、默认接口协议5（`SPEC_SHA256`）、可选接口协议6声明（`CONTRACT_PROTOCOL_IDENTITIES[6]`，涵盖Agent定义、语音控制、通话应用注册、访客内容同意和Webhook端点）以及有上限的请求 |
 
 ## 环境要求
 
@@ -31,7 +32,7 @@
 **这个仓库是私有的**。访问权限由OneSay提供，`npm install`会通过HTTPS用你的Git凭据获取它，这些凭据必须具备该权限（例如在Git凭据助手中保存的GitHub个人访问Token）。
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.2.0
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.0
 ```
 
 npm更短的`github:OneSay-AI/onesay-js-sdk`写法通过SSH获取，需要在你的GitHub账号上配置SSH密钥。

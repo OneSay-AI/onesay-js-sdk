@@ -47,14 +47,26 @@ const session = await client.rtc.connect({
 
 By default the SDK operates on contract protocol 5 (`SPEC_SHA256`) and sends no
 `OneSay-Registry-Digest` header. To declare a contract protocol explicitly, pass
-`contractProtocol` (for example `5`) or `registryDigest` (from
+`contractProtocol` (for example `5` or `6`) or `registryDigest` (from
 `CONTRACT_PROTOCOL_IDENTITIES` / `contractProtocolIdentity`) to
-`new OneSayClient(...)` or `buildBrowserControlRequest(...)` (as well as the
-protocol Consent helpers below). The SDK
-sends `OneSay-Registry-Digest` only on operations that accept protocol
-declaration (`createConsentRequest`, `getConsentRequest`,
-`decideConsentRequest`, `createDelegation`, `createRTCConnection`) and refuses
-unknown protocol values before any request.
+`new OneSayClient(...)`, `new ServerControlClient(...)`,
+`new BrowserControlClient(...)`, `buildServerControlRequest(...)`, or
+`buildBrowserControlRequest(...)` (as well as the protocol Consent helpers below).
+The SDK sends `OneSay-Registry-Digest` only on operations listed in
+`CONTRACT_PROTOCOL_DECLARATION_OPERATIONS` — including `createConsentRequest`,
+`getConsentRequest`, `decideConsentRequest`, `createDelegation`,
+`createRTCConnection`, `startAgentCall`, `joinAgentCall`, and the contract
+protocol 6 operations (`createAgentDefinition`, `listAgentDefinitions`,
+`getAgentDefinition`, `updateAgentDefinition`, `listAgentDefinitionVersions`,
+`setAgentDefinitionBrainSecret`, `clearAgentDefinitionBrainSecret`,
+`archiveAgentDefinition`, `sayAgentExecution`, `registerAgentCallApplication`,
+`revokeAgentCallApplication`, `grantVisitorContentConsent`,
+`withdrawVisitorContentConsent`, `grantAgentCallVisitorContentConsent`,
+`withdrawAgentCallVisitorContentConsent`, `createWebhookEndpoint`,
+`listWebhookEndpoints`, `getWebhookEndpoint`, `updateWebhookEndpoint`,
+`deleteWebhookEndpoint`, `rotateWebhookEndpointSecret`,
+`disableWebhookEndpoint`, and `enableWebhookEndpoint`) — and refuses unknown
+protocol values before any request.
 
 By default (contract protocol 5, `SPEC_SHA256`), pass `microphoneSourceId` on a Human
 `client.rtc.connect(...)` call (after creating the AppSession with
@@ -245,6 +257,28 @@ own concurrent views with the returned resource times.
 `examples/rtc-agents.ts` shows the flow: it uses existing authorized resources
 and separate create and stop keys, reads the execution back once, and returns
 both the stop request and its readback.
+
+## Guest Agent calls
+
+Use `connectGuestAgentCall` for browser visitors joining an AI Agent call with
+no account login and no API key in the browser. Two modes are supported:
+
+- **Token provider mode (recommended):** pass `tokenSource` (a function or a
+  `TokenSource`-compatible object with `fetch(options, force)`) that obtains
+  short-lived join material from your own backend, keeping all credentials off
+  the browser.
+- **Direct call-link mode:** pass `baseUrl`, `joinSecret`, and `displayName`
+  (with optional `rejoinSecret`, `visitorContentConsent`, and `protocolDigest`,
+  such as `CONTRACT_PROTOCOL_IDENTITIES[6]`). Secrets are held strictly in
+  memory and cleared on `close()`.
+
+The returned `GuestAgentCallSession` exposes `state`, `contentConsent`,
+`agentState`, `setAgentAudioMuted`, `enableAudioPlayback`,
+`setMicrophoneEnabled`, `setMicrophoneMuted`, `grantContentConsent`,
+`withdrawContentConsent`, and `close()`. Standalone direct-seat helpers
+`grantVisitorContentConsent` and `withdrawVisitorContentConsent` also accept
+`protocolDigest: CONTRACT_PROTOCOL_IDENTITIES[6]` (rejecting protocol 1–5
+digests locally) and send no `Authorization` header.
 
 ## Connection quality
 

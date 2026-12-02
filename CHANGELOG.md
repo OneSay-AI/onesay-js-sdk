@@ -2,6 +2,22 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.3.0 (preview)
+
+### Added
+
+- **Guest AI Agent call facade and visitor content consent helpers.** `connectGuestAgentCall` joins a browser visitor to an AI Agent call with no account login and no API key in the browser, supporting both customer-backend `tokenSource` providers (recommended) and direct call-link mode (`baseUrl`, `joinSecret`, `displayName`). The returned `GuestAgentCallSession` provides bounded automatic full reconnect, clean terminal handling when a room closes or is deleted, local Agent audio muting (`setAgentAudioMuted`) with zero extra server requests, live `agentState` and monotonic `contentConsent` observation, and session-bound `grantContentConsent()` / `withdrawContentConsent()`. Standalone `grantVisitorContentConsent` and `withdrawVisitorContentConsent` helpers perform direct-seat consent updates with no `Authorization` header and accept `protocolDigest: CONTRACT_PROTOCOL_IDENTITIES[6]` while rejecting protocol 1–5 digests locally.
+- **Opt-in contract protocol 6 support and server Control API operations.** `CONTRACT_PROTOCOL_IDENTITIES[6]` (`a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b`), `contractProtocolIdentity(6)`, and `CONTRACT_PROTOCOL_DECLARATION_OPERATIONS` now include contract protocol 6 and its public API operations alongside `startAgentCall` and `joinAgentCall`. `SDK_PUBLIC_API_OPERATIONS` and `GRANTS` / `ERROR_CODES` now expose the full set of Agent Definition operations (`createAgentDefinition`, `listAgentDefinitions`, `getAgentDefinition`, `updateAgentDefinition`, `listAgentDefinitionVersions`, `setAgentDefinitionBrainSecret`, `clearAgentDefinitionBrainSecret`, `archiveAgentDefinition`), Agent speech control (`sayAgentExecution`), Agent Call Application registration (`registerAgentCallApplication`, `revokeAgentCallApplication`), `startAgentCall`, `joinAgentCall`, Visitor Content Consent (`grantVisitorContentConsent`, `withdrawVisitorContentConsent`, `grantAgentCallVisitorContentConsent`, `withdrawAgentCallVisitorContentConsent`), and Webhook Endpoints (`createWebhookEndpoint`, `listWebhookEndpoints`, `getWebhookEndpoint`, `updateWebhookEndpoint`, `deleteWebhookEndpoint`, `rotateWebhookEndpointSecret`, `disableWebhookEndpoint`, `enableWebhookEndpoint`). Pass `{ contractProtocol: 6 }` (or `{ registryDigest: CONTRACT_PROTOCOL_IDENTITIES[6] }`) to `ServerControlClient`, `BrowserControlClient`, `OneSayClient`, `buildServerControlRequest`, or `buildBrowserControlRequest` to attach `OneSay-Registry-Digest` on admitting operations.
+
+### Changed
+
+- **Contract protocol 5 stays the default for full backwards compatibility.** Omitting `contractProtocol` and `registryDigest` keeps `SPEC_SHA256` at contract protocol 5 (`b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7`) and sends no `OneSay-Registry-Digest` header, so 0.2.0 callers keep working unchanged.
+- **Runtime requirements unchanged.** `livekit-client` remains 2.22.3, and the minimum runtime remains Node.js 22.12 or later (`engines`; I test with Node.js 24).
+
+### Known issues
+
+- A `mute()` or `unmute()` that fails ends the microphone's publication: publish it again.
+
 ## 0.2.0 (preview)
 
 ### Breaking changes

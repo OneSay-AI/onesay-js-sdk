@@ -5,6 +5,7 @@ export const GRANTS = [
     "capability.read",
     "project.read",
     "application.read",
+    "application.manage",
     "credential.create",
     "credential.read",
     "credential.revoke",
@@ -77,7 +78,11 @@ export const GRANTS = [
     "livekit.subscribe",
     "livekit.publish_data",
     "livekit.update_own_metadata",
-    "livekit.agent_dispatch"
+    "livekit.agent_dispatch",
+    "agent.definition.read",
+    "agent.definition.manage",
+    "agent.control.say",
+    "webhook.manage"
 ];
 export const ERROR_CODES = [
     "authentication_required",
@@ -167,7 +172,13 @@ export const ERROR_CODES = [
     "device_configuration_version_stale",
     "device_configuration_invalid",
     "board_not_enabled",
-    "content_blocked"
+    "content_blocked",
+    "agent_busy",
+    "agent_execution_not_active",
+    "agent_verbatim_speech_unsupported",
+    "agent_output_disabled",
+    "agent_control_timeout",
+    "agent_control_unsupported"
 ];
 export const BINARY_AUDIO_HEADER_BYTES = 32;
 export const BINARY_AUDIO_FIELD_OFFSETS = {

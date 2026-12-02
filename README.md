@@ -17,7 +17,8 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 | RTC sessions | Join a room with microphone admission at connect, publish a browser microphone directly under the join token's grants, receive audio via LiveKit's default subscription, mute or restrict peers locally, and close the session |
 | RTC data, streams, RPC and data tracks | Send and receive Room packets, text and byte streams, peer RPC and named data tracks directly over the media connection under the join token's `canPublishData` grant with no extra server call |
 | AI Agents | Create, read and stop an Agent in a room |
-| Control API | Environment selection, token-provider authentication, contract protocol 5 declaration (`SPEC_SHA256`), and bounded requests |
+| Guest Agent calls | Connect a browser visitor with `connectGuestAgentCall` (via a backend `tokenSource` or a direct call link, with no login and no browser API key), mute Agent audio locally, reconnect automatically, and observe or update visitor content consent (`grantVisitorContentConsent`, `withdrawVisitorContentConsent`) |
+| Control API | Environment selection, token-provider and server-credential authentication, contract protocol 5 default (`SPEC_SHA256`), opt-in contract protocol 6 declaration (`CONTRACT_PROTOCOL_IDENTITIES[6]`) covering Agent definitions, speech control, call-link applications, visitor content consent and webhook endpoints, and bounded requests |
 
 ## Requirements
 
@@ -31,7 +32,7 @@ Add OneSay voice to your web or Node.js app: voice tasks, realtime RTC sessions 
 **This repository is private.** OneSay gives you access, and `npm install` fetches it over HTTPS with your Git credentials, which must have that access (for example a GitHub personal access token in your Git credential helper).
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.2.0
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.0
 ```
 
 npm's shorter `github:OneSay-AI/onesay-js-sdk` form fetches over SSH, so it needs an SSH key on your GitHub account.

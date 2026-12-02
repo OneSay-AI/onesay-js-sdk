@@ -19,3 +19,4 @@ export * from "./errors/onesay-error.js";
 export * from "./realtime/connect-plan.js";
 export * from "./realtime/reconnect-policy.js";
 export * from "./realtime/client.js";
+export { connectGuestAgentCall, grantVisitorContentConsent, withdrawVisitorContentConsent } from "./rtc/guest-agent-call.js";

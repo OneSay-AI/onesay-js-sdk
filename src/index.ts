@@ -33,3 +33,5 @@ export type { RTCPeerId, RTCStreamWriter, RTCDataSendOptions, RTCDataMessage, RT
 export type { RTCAgents, RTCAgentExecution, RTCAgentPlayback, RTCCreateAgentOptions } from "./rtc/agent-types.ts";
 
 export type { RTCSubscribedAgentState, RTCSubscribedAgentStateValue } from "./rtc/subscribed-agent-state.ts";
+export { connectGuestAgentCall, grantVisitorContentConsent, withdrawVisitorContentConsent } from "./rtc/guest-agent-call.ts";
+export type * from "./rtc/guest-agent-call-types.ts";
