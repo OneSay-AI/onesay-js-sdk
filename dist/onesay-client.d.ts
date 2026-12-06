@@ -5,10 +5,10 @@ import type { SdkEnvironment } from "./generated/sdk-contract.ts";
 import { type RTCClient } from "./rtc/client.ts";
 import { TaskClient } from "./task/client.ts";
 export type OneSayClientOptions = BrowserAuthConfig & ContractProtocolOptions & {
-    environment: SdkEnvironment;
+    environment?: SdkEnvironment;
     fetch?: FetchTransport;
 };
-/** The existing Control client and RTC facade share OneSay authentication. */
+/** The existing Control client and RTC facade share OneSay authentication. `environment` is optional: Production when absent. */
 export declare class OneSayClient {
     readonly control: BrowserControlClient;
     readonly rtc: RTCClient;

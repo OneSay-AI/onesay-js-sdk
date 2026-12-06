@@ -1,31 +1,25 @@
-# Quickstart: an AI Agent call in the browser
+# Quickstart: AI Agent call in the browser
 
 [English](QUICKSTART.md) | [简体中文](QUICKSTART.zh-CN.md)
 
-This guide connects a browser to a room, publishes the microphone, starts an AI Agent and plays its voice.
+Connect a browser to a OneSay Room, publish the microphone, start an AI Agent, and play its voice — or connect browser visitors directly with `connectGuestAgentCall`.
 
-**Where this stands.** This snippet shows the calls in order. It has not been run as written in a browser with this release, so read it as the shape of a call, not as a tested sample.
+## Prerequisites
 
-## What you need
-
-- A OneSay account and project with an Agent allowance, and the Control API and Realtime URLs OneSay gives you.
-- The signed-in person's short-lived access token, which your sign-in flow obtains from OneSay's sign-in service, never an API key (see the [README](../README.md#quick-start)). A browser must never hold a platform secret. Signing in from your own page is not offered yet: ask OneSay about it with your account.
-- A Room, an AppSession (created with contract protocol 5's `SPEC_SHA256`, the SDK default) and a Source for the microphone, created through the Console or the API.
+- A OneSay account and project with an Agent allowance. The client targets OneSay Production by default with no URL configuration; for another regional node, configure custom URLs via `setCustomEndpoints`.
+- For authenticated calls (`OneSayClient`): a short-lived user access token returned by your token provider (never an API key or platform secret in browser code), plus a Room, AppSession (Contract Protocol 5 default `SPEC_SHA256`), and microphone Source.
 
 ## 1. Create the client
 
 ```ts
-import { OneSayClient, setCustomEndpoints } from "@onesay/sdk";
-
-setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl });
+import { OneSayClient } from "@onesay/sdk";
 
 const client = new OneSayClient({
-  environment: "custom",
   tokenProvider: async () => fetchTokenFromYourServer(),
 });
 ```
 
-Both URLs end in `/v1`, as OneSay gives them (see the [README](../README.md#quick-start)). The steps use top-level `await`, so they run in an ES module; the package also loads from CommonJS (`require("@onesay/sdk")`), where the same lines go inside an `async` function.
+The client uses OneSay Production, so it needs no URL (see the [README](../README.md#quick-start)). These snippets use top-level `await` (ES module); in CommonJS (`require("@onesay/sdk")`), wrap them inside an `async` function.
 
 ## 2. Join the room and publish the microphone
 
@@ -41,7 +35,7 @@ const session = await client.rtc.connect({
 const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-With `microphoneSourceId`, connection admission covers the microphone at join and returns its ID on `session.microphonePublicationId`. If `connect` answers that Consent is required for `rtc.connection.create` with `microphone_source_id`, confirm it using `createProtocolConsentRequest` and `decideProtocolConsentRequest`, then retry with the same key. `publishLocalMicrophone()` then captures and publishes the browser microphone directly with no extra server call.
+Passing `microphoneSourceId` admits microphone publishing during connection setup and returns the publication ID on `session.microphonePublicationId`. If `connect` returns a Consent-required error for `rtc.connection.create`, confirm it with `createProtocolConsentRequest` and `decideProtocolConsentRequest`, then retry with the same `idempotencyKey`. `publishLocalMicrophone()` captures and publishes the browser microphone directly with no extra server call.
 
 ## 3. Start the Agent
 
@@ -60,17 +54,17 @@ const agent = await client.rtc.agents.create({
 });
 ```
 
-The server checks Grant, Consent, Source, model and budget on every operation. If it answers that Consent is required, complete the confirmation, then retry with the same key.
+OneSay verifies Grant, Consent, Source, model, and budget on every operation. If Consent is required, confirm and retry with the same `idempotencyKey`.
 
 ## 4. Play the Agent's voice
 
-Turn on the sound, directly from a user gesture when the browser requires it:
+Enable playback directly from a user gesture when required by browser autoplay policies:
 
 ```ts
 await session.audio.enablePlayback();
 ```
 
-LiveKit delivers the Agent's voice to your connection through its default subscription and the SDK plays it: you do not wait for the Agent or issue a separate subscription request. Read the Agent with `client.rtc.agents.get`, at most once every 2 seconds.
+LiveKit delivers the Agent's audio automatically under the join token's default subscription and the SDK plays it without a separate subscription request. Poll `client.rtc.agents.get` at most once every 2 seconds if you inspect Agent state.
 
 ## 5. Stop and close
 
@@ -80,21 +74,42 @@ await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: a
 await session.close();
 ```
 
-Every Control API request, reads of the Agent included, counts toward one request limit per user that all requests share; a request over it is refused with `429 rate_limited` and can be retried a little later. The limit is set per environment. Use a different key for create and for stop. An accepted stop request does not mean the Agent has stopped: read `observedState` and `effectiveStoppedAt` from `agents.get`. `close()` only disconnects you: a local `closed` does not mean the server has revoked the connection.
+Use distinct idempotency keys for `create` and `stop`. Control API requests share a per-user rate limit (`429 rate_limited` is retryable after a short backoff). Check `observedState` and `effectiveStoppedAt` via `agents.get` to confirm stop completion. `session.close()` disconnects locally; call `client.rtc.revoke` to revoke the connection on the server.
 
-## If something goes wrong
+## Browser guest calls (no user login)
 
-| What you see | What it means |
+For public web visitors without OneSay accounts, mint a short-lived guest call token on your backend and connect via `connectGuestAgentCall`:
+
+```ts
+import { connectGuestAgentCall } from "@onesay/sdk";
+
+const call = await connectGuestAgentCall({
+  tokenSource: async () => {
+    const res = await fetch("/api/onesay/guest-token", { method: "POST" });
+    return res.json();
+  },
+  publishMicrophone: true,
+});
+
+await call.enableAudioPlayback();
+// Control audio locally with call.setAgentAudioMuted(true) or call.setMicrophoneMuted(true)
+await call.close();
+```
+
+## Troubleshooting
+
+| Error / symptom | Meaning and action |
 | --- | --- |
-| A Consent-required error | Complete the Consent confirmation, then retry |
-| `grant_missing` (403) or `room_closed` (409) from `connect` | The server refused the join, or the Room no longer exists. Do not retry: ask for authorization again first |
-| Retryable `client_network_unavailable` from `connect`, with `resourceId` | The network or the server could not be reached. Use a new key for a new connect, and revoke or let expire the previous admission |
-| `client_permission_denied` or `client_device_not_found` from `publishLocalMicrophone` | The microphone was refused, or there is none. Do not retry before the person has changed that |
-| Retryable `resource_busy` from `publishLocalMicrophone` | Another capture holds the microphone. The SDK never takes it over |
-| Retryable `client_audio_capture_failed` from `publishLocalMicrophone` | The capture could not start for another reason, for example the microphone named by `deviceId` is gone |
+| Consent-required error | Complete Consent confirmation and retry with the same `idempotencyKey` |
+| `grant_missing` (403) or `room_closed` (409) from `connect` | Join refused or Room closed — obtain fresh authorization instead of retrying |
+| Retryable `client_network_unavailable` from `connect` with `resourceId` | Network unreachable — reconnect with a new `idempotencyKey` and revoke or let expire the earlier admission |
+| `client_permission_denied` or `client_device_not_found` from `publishLocalMicrophone` | Browser microphone permission denied or no microphone present — do not retry until resolved by the user |
+| Retryable `resource_busy` from `publishLocalMicrophone` | Another capture owns the microphone |
+| Retryable `client_audio_capture_failed` from `publishLocalMicrophone` | Capture failed for another reason (for example a requested `deviceId` was disconnected) |
 
 ## Next
 
 - [SDK reference](REFERENCE.md)
+- [OneSay JavaScript SDK documentation](https://developers.onesay.com/docs/reference/javascript-sdk/)
 - [`examples/rtc-agents.ts`](../examples/rtc-agents.ts)
-- [OneSay ESP32 SDK](https://github.com/OneSay-AI/onesay-esp32-sdk), to make a device the Agent's microphone and speaker. It is private too, with its own access
+- [OneSay ESP32 SDK](https://github.com/OneSay-AI/onesay-esp32-sdk)

@@ -2,30 +2,24 @@
 
 [English](QUICKSTART.md) | [简体中文](QUICKSTART.zh-CN.md)
 
-本指南把浏览器连接到房间，发布麦克风，启动AI Agent并播放它的声音。
-
-**当前状态。** 下面的代码按顺序展示这些调用。它还没有用本版本按原样在浏览器中运行过，请把它看作一次通话的大致结构，而不是经过测试的示例。
+将浏览器连接到OneSay房间、发布麦克风、启动AI Agent并播放其声音，或使用`connectGuestAgentCall`让网页访客免登录接入AI Agent通话。
 
 ## 准备工作
 
-- OneSay账号和项目，并有Agent额度，以及OneSay提供给你的中枢API和Realtime地址。
-- 已登录用户的短期访问Token，由你的登录流程从OneSay的登录服务获取，绝不能是API密钥（见[README](../README.zh-CN.md#快速入门)）。浏览器绝不能持有平台密钥。目前还不支持在你自己的页面上登录，请随账号向OneSay咨询。
-- 通过控制台或API创建的房间、AppSession（默认使用接口协议5的`SPEC_SHA256`创建）和麦克风的音频源。
+- 拥有Agent额度的OneSay账号和项目。客户端默认连接OneSay生产环境，无需配置URL；连接其他地域节点时通过`setCustomEndpoints`配置自定义地址。
+- 用于已认证通话（`OneSayClient`）：由Token提供器返回的短期用户访问Token（切勿在浏览器中存放API密钥或平台密钥），以及已创建的房间、AppSession（默认接口协议5的`SPEC_SHA256`）和麦克风音频源。
 
 ## 1. 创建客户端
 
 ```ts
-import { OneSayClient, setCustomEndpoints } from "@onesay/sdk";
-
-setCustomEndpoints({ controlApi: yourControlApiUrl, realtime: yourRealtimeUrl });
+import { OneSayClient } from "@onesay/sdk";
 
 const client = new OneSayClient({
-  environment: "custom",
   tokenProvider: async () => fetchTokenFromYourServer(),
 });
 ```
 
-两个地址都以`/v1`结尾，按OneSay提供的形式传入（见[README](../README.zh-CN.md#快速入门)）。这些步骤用到顶层`await`，所以要在ES模块中运行；这个包也能在CommonJS中加载（`require("@onesay/sdk")`），这时请把同样的代码放进一个`async`函数。
+客户端使用OneSay生产环境，所以不需要填写地址（见[README](../README.zh-CN.md#快速入门)）。示例代码使用顶层`await`（ES模块）；在CommonJS（`require("@onesay/sdk")`）中，请将其放入`async`函数内。
 
 ## 2. 加入房间并发布麦克风
 
@@ -41,7 +35,7 @@ const session = await client.rtc.connect({
 const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-传入`microphoneSourceId`时，连接准入会在加入时一并覆盖麦克风，并在`session.microphonePublicationId`上返回它的ID。如果`connect`要求对带`microphone_source_id`的`rtc.connection.create`进行用户同意确认，请使用`createProtocolConsentRequest`和`decideProtocolConsentRequest`完成确认，然后用同一个Key重试。随后`publishLocalMicrophone()`直接采集并发布浏览器麦克风，无需额外服务端请求。
+传入`microphoneSourceId`会在建立连接时一并准入麦克风，并在`session.microphonePublicationId`上返回音轨ID。如果`connect`要求对`rtc.connection.create`进行用户同意确认，请使用`createProtocolConsentRequest`和`decideProtocolConsentRequest`完成确认后，以相同的`idempotencyKey`重试。随后`publishLocalMicrophone()`直接采集并发布浏览器麦克风，无需额外服务端调用。
 
 ## 3. 启动Agent
 
@@ -60,17 +54,17 @@ const agent = await client.rtc.agents.create({
 });
 ```
 
-服务器在每次操作时都会检查授权、用户同意、音频源、模型和预算。如果它要求用户同意，请完成确认，然后用同一个Key重试。
+OneSay在每次操作时均校验授权、用户同意、音频源、模型与预算。若要求用户同意，请确认后使用相同的`idempotencyKey`重试。
 
 ## 4. 播放Agent的声音
 
-打开声音；如果浏览器有要求，请在用户手势中直接调用：
+在浏览器自动播放策略要求时，请在用户手势回调中调用：
 
 ```ts
 await session.audio.enablePlayback();
 ```
 
-LiveKit通过默认订阅把Agent的声音送到你的连接，由SDK直接播放：不需要等待Agent，也不需要额外的服务端订阅请求。请用`client.rtc.agents.get`读取Agent，最多每2秒一次。
+LiveKit按加入令牌的默认订阅将Agent音频送达当前连接，SDK自动播放，无需单独发起订阅请求。如需轮询Agent状态，调用`client.rtc.agents.get`的频率不超过每2秒一次。
 
 ## 5. 停止和关闭
 
@@ -80,21 +74,42 @@ await client.rtc.agents.stop(roomId, agent.agentExecutionId, { idempotencyKey: a
 await session.close();
 ```
 
-所有Control API请求（包括读取Agent）共用每个用户的同一个请求上限；超出上限的那次请求会以`429 rate_limited`被拒绝，稍后可以重试。上限因环境而异。创建和停止要使用不同的Key。停止请求被接受，不表示Agent已经停止：请从`agents.get`读取`observedState`和`effectiveStoppedAt`。`close()`只断开你的连接：本地`closed`不表示服务器已经撤销连接。
+`create`与`stop`请使用不同的幂等键。所有中枢API请求共享每用户速率上限（`429 rate_limited`可稍后退避重试）。可通过`agents.get`读取`observedState`与`effectiveStoppedAt`确认停止完成。`session.close()`仅在本地断开连接；如需在服务端撤销连接，请调用`client.rtc.revoke`。
+
+## 浏览器访客通话（免登录）
+
+面向未登录的公开网页访客，建议由后端签发短期访客Token，并在浏览器端调用`connectGuestAgentCall`：
+
+```ts
+import { connectGuestAgentCall } from "@onesay/sdk";
+
+const call = await connectGuestAgentCall({
+  tokenSource: async () => {
+    const res = await fetch("/api/onesay/guest-token", { method: "POST" });
+    return res.json();
+  },
+  publishMicrophone: true,
+});
+
+await call.enableAudioPlayback();
+// 可通过 call.setAgentAudioMuted(true) 或 call.setMicrophoneMuted(true) 在本地静音
+await call.close();
+```
 
 ## 常见问题
 
-| 现象 | 含义 |
+| 错误 / 现象 | 含义与处理 |
 | --- | --- |
-| 要求用户同意的错误 | 完成用户同意确认，然后重试 |
-| `connect`返回`grant_missing`（403）或`room_closed`（409） | 服务器拒绝了加入，或者房间已经不存在。不要重试，请先重新申请授权 |
-| `connect`返回可重试的`client_network_unavailable`，带`resourceId` | 连不上网络或服务器。新的连接要使用新的Key，并撤销之前的准入或让它过期 |
-| `publishLocalMicrophone`返回`client_permission_denied`或`client_device_not_found` | 麦克风被拒绝，或者没有麦克风。在用户改变这一点之前不要重试 |
-| `publishLocalMicrophone`返回可重试的`resource_busy` | 麦克风被其他采集占用。SDK不会抢占它 |
-| `publishLocalMicrophone`返回可重试的`client_audio_capture_failed` | 由于其他原因无法开始采集，例如`deviceId`指定的麦克风已经不在了 |
+| 要求用户同意的错误 | 完成用户同意确认后，使用相同的`idempotencyKey`重试 |
+| `connect`返回`grant_missing`（403）或`room_closed`（409） | 入会被拒绝或房间已关闭——请先重新获取授权，不要直接重试 |
+| `connect`返回可重试的`client_network_unavailable`并携带`resourceId` | 网络不可达——使用新的`idempotencyKey`重新连接，并撤销之前的准入或待其过期 |
+| `publishLocalMicrophone`返回`client_permission_denied`或`client_device_not_found` | 麦克风权限被拒绝或未检测到麦克风——待用户调整后再重试 |
+| `publishLocalMicrophone`返回可重试的`resource_busy` | 麦克风正被其他采集占用 |
+| `publishLocalMicrophone`返回可重试的`client_audio_capture_failed` | 其他采集失败原因（例如指定的`deviceId`已断开） |
 
 ## 下一步
 
 - [SDK参考（英文）](REFERENCE.md)
+- [OneSay JavaScript SDK文档](https://developers.onesay.com/zh-CN/docs/reference/javascript-sdk/)
 - [`examples/rtc-agents.ts`](../examples/rtc-agents.ts)
-- [OneSay ESP32 SDK](https://github.com/OneSay-AI/onesay-esp32-sdk)，让设备成为Agent的麦克风和扬声器。它也是私有仓库，访问权限单独提供
+- [OneSay ESP32 SDK](https://github.com/OneSay-AI/onesay-esp32-sdk)

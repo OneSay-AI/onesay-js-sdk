@@ -4,7 +4,7 @@ import { type ControlExecutionOptions } from "../control/client.ts";
 import { type CreateConsentRequest, type DecideConsentRequest, type ConsentRequestResponse } from "./consent-confirmation.ts";
 export type ConsentClientOptions = Omit<ControlExecutionOptions, "decodeSuccessBody">;
 export type ConsentClientContext = {
-    environment: SdkEnvironment;
+    environment?: SdkEnvironment;
 };
 export type ConsentMutationContext = ConsentClientContext & {
     idempotencyKey: string;

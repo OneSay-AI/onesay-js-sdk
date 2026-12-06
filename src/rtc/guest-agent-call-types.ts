@@ -174,15 +174,15 @@ export interface VisitorContentConsentRequestOptions {
   readonly baseUrl: string;
   readonly joinSecret: string;
   readonly rejoinSecret: string;
-  readonly protocolDigest?: string;
-  readonly idempotencyKey?: string;
-  readonly timeoutMs?: number;
-  readonly signal?: AbortSignal;
-  readonly fetch?: FetchTransport;
+  readonly protocolDigest?: string | undefined;
+  readonly idempotencyKey?: string | undefined;
+  readonly timeoutMs?: number | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly fetch?: FetchTransport | undefined;
 }
 
 export interface GrantVisitorContentConsentOptions extends VisitorContentConsentRequestOptions {
-  readonly noticeVersion?: string;
+  readonly noticeVersion?: string | undefined;
 }
 
 export type WithdrawVisitorContentConsentOptions = VisitorContentConsentRequestOptions;

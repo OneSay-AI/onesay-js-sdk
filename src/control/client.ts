@@ -20,7 +20,7 @@ import {
 export type FetchTransport = (input: string, init: RequestInit) => Promise<Response>;
 
 export interface ControlExecutionOptions {
-  fetch?: FetchTransport;
+  fetch?: FetchTransport | undefined;
   maxResponseBytes?: number;
   signal?: AbortSignal;
   /** Validate success bytes (with their HTTP status) before any lossy JSON decoding. Error envelopes retain their canonical decoder. */

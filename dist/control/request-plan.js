@@ -5,6 +5,13 @@ import { requireDelegationSelection } from "../delegation/selection.js";
 import { DELEGATION_EXECUTION_SELECTION } from "../generated/delegation-execution.js";
 import { isValidHTTPIdempotencyKey } from "../generated/http-idempotency.js";
 import { CONTRACT_PROTOCOL_DECLARATION_OPERATIONS, CONTRACT_PROTOCOL_HEADER, resolveContractProtocolDeclaration, } from "./contract-protocol.js";
+/** The environment a call uses when it names none: Production. */
+export const DEFAULT_SDK_ENVIRONMENT = "production";
+/** The named environment, or Production when none is named. Each caller still refuses an environment the SDK does not know, as before
+ *  (the release's "custom" environment is known only after setCustomEndpoints). */
+export function resolveSdkEnvironment(environment) {
+    return environment === undefined ? DEFAULT_SDK_ENVIRONMENT : environment;
+}
 function buildUrl(input, pathTemplate) {
     const path = pathTemplate.replaceAll(/\{([^}]+)\}/g, (_, key) => {
         const value = input.path?.[key];
@@ -43,7 +50,7 @@ async function buildPlan(input, authorization) {
     }
     return {
         operationId: input.operationId,
-        url: buildUrl(input, operation.path),
+        url: buildUrl({ ...input, environment: resolveSdkEnvironment(input.environment) }, operation.path),
         method: operation.method,
         headers,
         body,
@@ -56,15 +63,16 @@ export async function buildBrowserControlRequest(input, auth) {
 export async function buildServerControlRequest(input, auth) {
     return buildPlan(input, await resolveServerCredential(auth));
 }
+const knownOrAbsent = (environment) => environment === undefined || (typeof environment === "string" && Object.hasOwn(SDK_ENVIRONMENTS, environment));
 export async function buildDeviceAccessTokenExchangeRequest(input) {
     if (typeof input !== "object" || input === null ||
         Object.keys(input).some(key => !["environment", "deviceSecret", "idempotencyKey"].includes(key)) ||
-        !Object.hasOwn(SDK_ENVIRONMENTS, input.environment) ||
+        !knownOrAbsent(input.environment) ||
         typeof input.deviceSecret !== "string" || !/^[A-Za-z0-9_-]{32,512}$/.test(input.deviceSecret) ||
         !isValidHTTPIdempotencyKey(input.idempotencyKey)) {
         throw new OneSayError("message_invalid", "Device token exchange input is invalid.", { retryable: false });
     }
-    return buildPlan({ operationId: "exchangeDeviceAccessToken", environment: input.environment,
+    return buildPlan({ operationId: "exchangeDeviceAccessToken", environment: resolveSdkEnvironment(input.environment),
         idempotencyKey: input.idempotencyKey, body: {} }, input.deviceSecret);
 }
 // The one-time code is the authenticator for this single canonical operation.
@@ -72,11 +80,11 @@ export async function buildDeviceAccessTokenExchangeRequest(input) {
 export async function buildDeviceProvisioningExchangeRequest(input) {
     if (typeof input !== "object" || input === null ||
         Object.keys(input).some((key) => !["environment", "provisioningCode", "idempotencyKey"].includes(key)) ||
-        !Object.hasOwn(SDK_ENVIRONMENTS, input.environment) ||
+        !knownOrAbsent(input.environment) ||
         typeof input.provisioningCode !== "string" || input.provisioningCode.length < 16 || input.provisioningCode.length > 512 ||
         !isValidHTTPIdempotencyKey(input.idempotencyKey)) {
         throw new OneSayError("message_invalid", "Device provisioning exchange input is invalid.", { retryable: false });
     }
-    return buildPlan({ operationId: "exchangeDeviceProvisioningCode", environment: input.environment,
+    return buildPlan({ operationId: "exchangeDeviceProvisioningCode", environment: resolveSdkEnvironment(input.environment),
         idempotencyKey: input.idempotencyKey, body: { provisioning_code: input.provisioningCode } });
 }

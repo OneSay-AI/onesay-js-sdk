@@ -1,8 +1,9 @@
 import { createBrowserAuth } from "./auth/token-provider.js";
 import { BrowserControlClient } from "./control/client.js";
+import { resolveSdkEnvironment } from "./control/request-plan.js";
 import { createRTCClient } from "./rtc/client.js";
 import { TaskClient } from "./task/client.js";
-/** The existing Control client and RTC facade share OneSay authentication. */
+/** The existing Control client and RTC facade share OneSay authentication. `environment` is optional: Production when absent. */
 export class OneSayClient {
     control;
     rtc;
@@ -15,6 +16,6 @@ export class OneSayClient {
             ...(options.contractProtocol === undefined ? {} : { contractProtocol: options.contractProtocol }),
             ...(options.registryDigest === undefined ? {} : { registryDigest: options.registryDigest }),
         });
-        this.tasks = new TaskClient(this.control, options.environment);
+        this.tasks = new TaskClient(this.control, resolveSdkEnvironment(options.environment));
     }
 }

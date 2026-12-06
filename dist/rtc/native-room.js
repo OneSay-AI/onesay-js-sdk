@@ -244,6 +244,7 @@ export function adaptNativeRoom(room, sdk) {
                 // Match the audio/opus profile. Upstream RED defaults on, but
                 // audio/red is not a declared OneSay publication codec.
                 async publish(bindingName) {
+                    // LiveKit declares LocalAudioTrack.processor with undefined and LocalTrack.processor without it; the assertion emits no code.
                     await room.localParticipant.publishTrack(track, {
                         source: sdk.Track.Source.Microphone,
                         ...(bindingName === undefined ? {} : { name: bindingName }),

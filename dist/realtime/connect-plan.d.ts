@@ -5,4 +5,5 @@ export interface RealtimeConnectPlan {
     ticketSingleUse: true;
     networkExecuted: false;
 }
-export declare function buildRealtimeConnectPlan(environment: SdkEnvironment, ticket: string): RealtimeConnectPlan;
+/** `environment` may be undefined: Production. */
+export declare function buildRealtimeConnectPlan(environment: SdkEnvironment | undefined, ticket: string): RealtimeConnectPlan;

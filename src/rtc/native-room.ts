@@ -1,5 +1,6 @@
 import { projectSubscribedAgentState } from "./subscribed-agent-state.ts";
 import type { Participant, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RemoteDataTrack, Room, DataPacket_Kind } from "livekit-client";
+import type { LocalTrack, SendBytesOptions } from "livekit-client";
 import type { AudioPublicationHandle, PacketParticipantHandle, PlaybackHandle, RTCRuntime, RuntimeEvent, RuntimePacket, RuntimePresenceEvent,
   RuntimeRPCRequest, RuntimeStreamOptions, RuntimeStreamReader, RuntimeStreamWriter, DataPublicationHandle, RuntimeDataFrame } from "./runtime.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
@@ -175,6 +176,12 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
     return value.handle;
   };
   const eventName = (event: RuntimeEvent) => sdk.RoomEvent[event];
+  // LiveKit reads each stream option on its own (an absent name, MIME type or size takes its default), so a field left undefined here is
+  // the same as one not given. Its option types list no undefined, hence the assertions at the calls below for callers that compile with
+  // exactOptionalPropertyTypes; they emit no code. The two stream option types are not exported by livekit-client, so they are read
+  // from its own method signatures.
+  type StreamTextOptions = NonNullable<Parameters<Room["localParticipant"]["streamText"]>[0]>;
+  type StreamBytesOptions = NonNullable<Parameters<Room["localParticipant"]["streamBytes"]>[0]>;
   const streamOptions = (options: RuntimeStreamOptions) => ({ topic: options.topic,
     ...(options.identities === undefined ? {} : { destinationIdentities: options.identities }), totalSize: options.totalBytes,
     mimeType: options.mimeType, name: options.name, compress: false });
@@ -228,13 +235,14 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
         // Match the audio/opus profile. Upstream RED defaults on, but
         // audio/red is not a declared OneSay publication codec.
         async publish(bindingName?: string) {
-          await room.localParticipant.publishTrack(track, {
+          // LiveKit declares LocalAudioTrack.processor with undefined and LocalTrack.processor without it; the assertion emits no code.
+          await room.localParticipant.publishTrack(track as LocalTrack, {
             source: sdk.Track.Source.Microphone,
             ...(bindingName === undefined ? {} : { name: bindingName }),
             red: false,
           });
         },
-        async unpublish() { await room.localParticipant.unpublishTrack(track, true); },
+        async unpublish() { await room.localParticipant.unpublishTrack(track as LocalTrack, true); },
         async mute() { await track.mute(); },
         async unmute() { await track.unmute(); },
       });
@@ -470,13 +478,13 @@ export function adaptNativeRoom(room: Room, sdk: typeof import("livekit-client")
       await room.localParticipant.sendText(text, streamOptions(options));
     },
     async sendBytes(bytes: Uint8Array<ArrayBuffer>, options: RuntimeStreamOptions) {
-      await room.localParticipant.sendBytes(bytes, streamOptions(options));
+      await room.localParticipant.sendBytes(bytes, streamOptions(options) as SendBytesOptions);
     },
     async streamText(options: RuntimeStreamOptions) {
-      return writerHandle(await room.localParticipant.streamText(streamOptions(options)));
+      return writerHandle(await room.localParticipant.streamText(streamOptions(options) as StreamTextOptions));
     },
     async streamBytes(options: RuntimeStreamOptions) {
-      return writerHandle(await room.localParticipant.streamBytes(streamOptions(options)));
+      return writerHandle(await room.localParticipant.streamBytes(streamOptions(options) as StreamBytesOptions));
     },
     onTextStream(topic: string, listener: (reader: RuntimeStreamReader<string>) => void) {
       room.registerTextStreamHandler(topic, (reader, participant) => {

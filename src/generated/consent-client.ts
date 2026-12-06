@@ -9,7 +9,7 @@ import { OneSayError } from "../errors/onesay-error.ts";
 import { CONSENT_LIMITS, consentActionDigest, encodeConsentJSON, parseConsentRequestResponseJSON, type CreateConsentRequest, type DecideConsentRequest, type ConsentRequestResponse } from "./consent-confirmation.ts";
 
 export type ConsentClientOptions = Omit<ControlExecutionOptions, "decodeSuccessBody">;
-export type ConsentClientContext = { environment: SdkEnvironment };
+export type ConsentClientContext = { environment?: SdkEnvironment };
 export type ConsentMutationContext = ConsentClientContext & { idempotencyKey: string };
 
 function consentRequestPath(id: string): Record<string, string> {
@@ -30,7 +30,7 @@ async function executeConsentClient(input: ControlRequestInput, auth: BrowserAut
     if (value.actor_principal_id !== request.actor_principal_id || value.delegation_id !== request.delegation_id || value.registry_digest !== request.registry_digest || value.action_id !== request.action.action_id || value.scope.kind !== request.scope.kind || value.scope.project_id !== request.scope.project_id) mismatch();
     if (value.scope.kind === 'project_environment' && request.scope.kind === 'project_environment' && value.scope.environment_id !== request.scope.environment_id) mismatch();
     if (value.execution_binding?.operation_id !== request.execution_binding?.operation_id || value.execution_binding?.idempotency_key_digest !== request.execution_binding?.idempotency_key_digest) mismatch();
-    const expected = await consentActionDigest({ version: '1', actor_principal_id: value.actor_principal_id, confirmer_principal_id: value.confirmer_principal_id, delegation_id: value.delegation_id, delegation_chain: value.delegation_chain, scope: value.scope, resource: value.resource, registry_digest: value.registry_digest, action: request.action, ...(request.execution_binding === undefined ? {} : { execution_binding: request.execution_binding }) });
+    const expected = await consentActionDigest({ version: '1', actor_principal_id: value.actor_principal_id, confirmer_principal_id: value.confirmer_principal_id, delegation_id: value.delegation_id, delegation_chain: value.delegation_chain, scope: value.scope, resource: value.resource, registry_digest: value.registry_digest, action: request.action, ...(request.execution_binding === undefined ? {} : { execution_binding: request.execution_binding }), ...(value.presentation?.server_bound === undefined ? {} : { server_bound: value.presentation.server_bound }) });
     if (value.request_digest !== expected) mismatch();
   }
   if (input.operationId === 'decideConsentRequest') {

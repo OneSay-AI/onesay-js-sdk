@@ -127,7 +127,7 @@ export class RealtimeClient {
   private readonly allowedRealtimeOrigins: ReadonlySet<string>;
   private readonly allowInsecureLoopback: boolean;
   private readonly factory: WebSocketTransportFactory;
-  private readonly onTranscript?: (projection: TranscriptProjection) => void;
+  private readonly onTranscript?: ((projection: TranscriptProjection) => void) | undefined;
   private readonly signalStreamsByHandle = new Map<number, string>();
   private readonly signalStreamHandlesById = new Map<string, number>();
   private readonly signalTerminalStates = new Map<number, "ended" | "failed">();
@@ -138,7 +138,7 @@ export class RealtimeClient {
   private closed = false;
   private resumePending = false;
   private terminalFailure = false;
-  private participantId?: string;
+  private participantId?: string | undefined;
   private connectionScope?: string;
   private closeWaiter?: Promise<{ code: number; reason: string }>;
   private readonly heartbeatTimer: RealtimeHeartbeatTimer;

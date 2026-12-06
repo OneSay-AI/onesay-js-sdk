@@ -491,10 +491,10 @@ async function postGuestJson(input: {
   url: string;
   body: Record<string, unknown>;
   idempotencyKey: string;
-  protocolDigest?: string;
+  protocolDigest?: string | undefined;
   timeoutMs: number;
-  signal?: AbortSignal;
-  fetch?: FetchTransport;
+  signal?: AbortSignal | undefined;
+  fetch?: FetchTransport | undefined;
 }): Promise<unknown> {
   const fetchTransport = input.fetch ?? globalThis.fetch?.bind(globalThis);
   if (!fetchTransport) {
@@ -867,7 +867,7 @@ export async function connectGuestAgentCallWithRuntime(
     joinSecret: string;
     displayName: string;
     rejoinSecret: string;
-    protocolDigest?: string;
+    protocolDigest?: string | undefined;
   } | null = null;
   let initialJoinConsentBody: { decision: "granted" | "denied"; notice_version?: string } | undefined;
   let initialJoinIdempotencyKey: string | undefined;

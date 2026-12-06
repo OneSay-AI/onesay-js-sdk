@@ -25,7 +25,7 @@ async function executeConsentClient(input, auth, options) {
             mismatch();
         if (value.execution_binding?.operation_id !== request.execution_binding?.operation_id || value.execution_binding?.idempotency_key_digest !== request.execution_binding?.idempotency_key_digest)
             mismatch();
-        const expected = await consentActionDigest({ version: '1', actor_principal_id: value.actor_principal_id, confirmer_principal_id: value.confirmer_principal_id, delegation_id: value.delegation_id, delegation_chain: value.delegation_chain, scope: value.scope, resource: value.resource, registry_digest: value.registry_digest, action: request.action, ...(request.execution_binding === undefined ? {} : { execution_binding: request.execution_binding }) });
+        const expected = await consentActionDigest({ version: '1', actor_principal_id: value.actor_principal_id, confirmer_principal_id: value.confirmer_principal_id, delegation_id: value.delegation_id, delegation_chain: value.delegation_chain, scope: value.scope, resource: value.resource, registry_digest: value.registry_digest, action: request.action, ...(request.execution_binding === undefined ? {} : { execution_binding: request.execution_binding }), ...(value.presentation?.server_bound === undefined ? {} : { server_bound: value.presentation.server_bound }) });
         if (value.request_digest !== expected)
             mismatch();
     }

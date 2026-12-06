@@ -8,7 +8,7 @@ type Context = {
     closed(): boolean;
     publicationSlots?: Set<string>;
     /** Selected mode: install the issued sender key before native publish. */
-    beforePublish?(scope: ReturnType<typeof operation>): Promise<void>;
+    beforePublish?: ((scope: ReturnType<typeof operation>) => Promise<void>) | undefined;
 };
 /** Internal SDK composition; native objects never appear on the public surface. */
 export declare function createAudioSession(context: Context): {

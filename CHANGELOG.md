@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+### Changed
+
+- **Production is now the default environment (`environment` is optional).** `OneSayClient`, `buildBrowserControlRequest`, `buildServerControlRequest`, the Device exchange helpers and `buildRealtimeConnectPlan` target OneSay Production when `environment` is omitted (`DEFAULT_SDK_ENVIRONMENT` names this default). Passing an explicit `environment` works as before, and unknown values are still refused. `examples/rtc-browser` no longer calls `setCustomEndpoints` or sets `environment`; `setCustomEndpoints` with `environment: "custom"` remains available for another regional node.
+- **Consent client helpers no longer require `environment` in context.** `getConsentRequest`, `createConsentRequest`, `decideConsentRequest`, `getProtocolConsentRequest`, `createProtocolConsentRequest` and `decideProtocolConsentRequest` accept `{}` or `{ idempotencyKey }` and default to Production when `environment` is omitted.
+- **TypeScript `exactOptionalPropertyTypes` compatibility.** Optional SDK option properties accept an explicit `undefined` with the same effect as omitting them; runtime behavior is unchanged.
+- **Runtime requirements unchanged.** `livekit-client` remains 2.22.3, and the minimum runtime remains Node.js 22.12 or later (`engines`; I test with Node.js 24).
+
+### Fixed
+
+- **`createConsentRequest` accepts confirmations with server-bound values.** When the server binds a value on the confirmation itself (returned in `presentation.server_bound`, such as a retention period) and includes it in `request_digest`, `createConsentRequest` now includes that value when verifying the digest instead of rejecting the response as invalid.
+
 ## 0.3.0 (preview)
 
 ### Added

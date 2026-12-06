@@ -21,17 +21,28 @@ export interface ControlRequestPlan {
   requiredGrants: readonly Grant[];
 }
 
+/** The environment a call uses when it names none: Production. */
+export const DEFAULT_SDK_ENVIRONMENT: SdkEnvironment = "production";
+
+/** The named environment, or Production when none is named. Each caller still refuses an environment the SDK does not know, as before
+ *  (the release's "custom" environment is known only after setCustomEndpoints). */
+export function resolveSdkEnvironment(environment?: SdkEnvironment): SdkEnvironment {
+  return environment === undefined ? DEFAULT_SDK_ENVIRONMENT : environment;
+}
+
 export interface ControlRequestInput extends ContractProtocolOptions {
   operationId: SdkPublicApiOperationId;
-  environment: SdkEnvironment;
+  /** Optional: Production when absent or undefined (a Consent context's absent environment is passed on as undefined; callers built with
+   *  exactOptionalPropertyTypes, such as the Developer Portal, need the explicit undefined). */
+  environment?: SdkEnvironment | undefined;
   path?: Readonly<Record<string, string>>;
   query?: Readonly<Record<string, string | number | boolean | undefined>>;
   body?: unknown;
-  idempotencyKey?: string;
+  idempotencyKey?: string | undefined;
   delegationId?: string;
 }
 
-function buildUrl(input: ControlRequestInput, pathTemplate: string): string {
+function buildUrl(input: ControlRequestInput & { environment: SdkEnvironment }, pathTemplate: string): string {
   const path = pathTemplate.replaceAll(/\{([^}]+)\}/g, (_, key: string) => {
     const value = input.path?.[key];
     if (!value) throw new OneSayError("message_invalid", `Missing path parameter ${key}.`, { retryable: false });
@@ -63,7 +74,7 @@ async function buildPlan(input: ControlRequestInput, authorization?: string): Pr
   }
   return {
     operationId: input.operationId,
-    url: buildUrl(input, operation.path),
+    url: buildUrl({ ...input, environment: resolveSdkEnvironment(input.environment) }, operation.path),
     method: operation.method,
     headers,
     body,
@@ -80,26 +91,31 @@ export async function buildServerControlRequest(input: ControlRequestInput, auth
 }
 
 export interface DeviceProvisioningExchangeInput {
-  environment: SdkEnvironment;
+  /** Optional: Production when absent. */
+  environment?: SdkEnvironment;
   provisioningCode: string;
   idempotencyKey: string;
 }
 
 export interface DeviceAccessTokenExchangeInput {
-  environment: SdkEnvironment;
+  /** Optional: Production when absent. */
+  environment?: SdkEnvironment;
   deviceSecret: string;
   idempotencyKey: string;
 }
 
+const knownOrAbsent = (environment: unknown): boolean =>
+  environment === undefined || (typeof environment === "string" && Object.hasOwn(SDK_ENVIRONMENTS, environment));
+
 export async function buildDeviceAccessTokenExchangeRequest(input: DeviceAccessTokenExchangeInput): Promise<ControlRequestPlan> {
   if (typeof input !== "object" || input === null ||
       Object.keys(input).some(key => !["environment", "deviceSecret", "idempotencyKey"].includes(key)) ||
-      !Object.hasOwn(SDK_ENVIRONMENTS, input.environment) ||
+      !knownOrAbsent(input.environment) ||
       typeof input.deviceSecret !== "string" || !/^[A-Za-z0-9_-]{32,512}$/.test(input.deviceSecret) ||
       !isValidHTTPIdempotencyKey(input.idempotencyKey)) {
     throw new OneSayError("message_invalid", "Device token exchange input is invalid.", { retryable: false });
   }
-  return buildPlan({ operationId: "exchangeDeviceAccessToken", environment: input.environment,
+  return buildPlan({ operationId: "exchangeDeviceAccessToken", environment: resolveSdkEnvironment(input.environment),
     idempotencyKey: input.idempotencyKey, body: {} }, input.deviceSecret);
 }
 
@@ -108,11 +124,11 @@ export async function buildDeviceAccessTokenExchangeRequest(input: DeviceAccessT
 export async function buildDeviceProvisioningExchangeRequest(input: DeviceProvisioningExchangeInput): Promise<ControlRequestPlan> {
   if (typeof input !== "object" || input === null ||
       Object.keys(input).some((key) => !["environment", "provisioningCode", "idempotencyKey"].includes(key)) ||
-      !Object.hasOwn(SDK_ENVIRONMENTS, input.environment) ||
+      !knownOrAbsent(input.environment) ||
       typeof input.provisioningCode !== "string" || input.provisioningCode.length < 16 || input.provisioningCode.length > 512 ||
       !isValidHTTPIdempotencyKey(input.idempotencyKey)) {
     throw new OneSayError("message_invalid", "Device provisioning exchange input is invalid.", { retryable: false });
   }
-  return buildPlan({ operationId: "exchangeDeviceProvisioningCode", environment: input.environment,
+  return buildPlan({ operationId: "exchangeDeviceProvisioningCode", environment: resolveSdkEnvironment(input.environment),
     idempotencyKey: input.idempotencyKey, body: { provisioning_code: input.provisioningCode } });
 }

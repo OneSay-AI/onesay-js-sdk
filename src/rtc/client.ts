@@ -1,7 +1,7 @@
 import type { BrowserAuthConfig } from "../auth/token-provider.ts";
 import { createBrowserAuth } from "../auth/token-provider.ts";
 import { resolveContractProtocolDeclaration, type ContractProtocolOptions } from "../control/contract-protocol.ts";
-import { buildBrowserControlRequest, type ControlRequestInput } from "../control/request-plan.ts";
+import { buildBrowserControlRequest, resolveSdkEnvironment, type ControlRequestInput } from "../control/request-plan.ts";
 import { executeControlRequest, type FetchTransport } from "../control/client.ts";
 import { isPlainObject, parseStrictWireJSON } from "../control/strict-json.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
@@ -37,7 +37,7 @@ export type RTCConnection = Readonly<{
   expiresAt: string; revokedAt: string | null;
 }>;
 export type RTCSessionState = "connected" | "reconnecting" | "closed";
-export type RTCOperationOptions = { signal?: AbortSignal; timeoutMs?: number };
+export type RTCOperationOptions = { signal?: AbortSignal | undefined; timeoutMs?: number | undefined };
 export type RTCMutationOptions = RTCOperationOptions & {
   idempotencyKey?: string;
   /** Exact operation selector only. Requires the original Consent-bound key;
@@ -109,7 +109,7 @@ export interface RTCClient {
   get(connectionId: string, options?: RTCOperationOptions): Promise<RTCConnection>;
   revoke(connectionId: string, options?: RTCMutationOptions): Promise<RTCConnection>;
 }
-export type RTCClientOptions = ContractProtocolOptions & { environment: SdkEnvironment; tokenProvider: BrowserAuthConfig["tokenProvider"]; fetch?: FetchTransport };
+export type RTCClientOptions = ContractProtocolOptions & { environment?: SdkEnvironment; tokenProvider: BrowserAuthConfig["tokenProvider"]; fetch?: FetchTransport };
 
 const COVERED_PUB_ID = /^pub_[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])/;
 const COVERED_BIND_HANDLE = /^[a-f0-9]{64}(?![\s\S])/;
@@ -186,11 +186,13 @@ const mismatch = (message: string, connectionId: string): OneSayError => new One
 
 /** Internal composition entry: package consumers use OneSayClient.rtc. */
 export function createRTCClient(options: RTCClientOptions): RTCClient {
-  if (!options || !Object.hasOwn(SDK_ENVIRONMENTS, options.environment)) throw invalid("Unknown OneSay environment. For environment \"custom\", call setCustomEndpoints first.");
+  // An absent environment is Production; one the SDK does not know is refused, as before.
+  if (!options || (options.environment !== undefined && (typeof options.environment !== "string" ||
+      !Object.hasOwn(SDK_ENVIRONMENTS, options.environment)))) throw invalid("Unknown OneSay environment. For environment \"custom\", call setCustomEndpoints first.");
   const validatedAuth = createBrowserAuth(options);
   const declaredProtocol = resolveContractProtocolDeclaration(options);
   const auth = { tokenProvider: validatedAuth.tokenProvider };
-  const environment = options.environment, fetch = options.fetch;
+  const environment = resolveSdkEnvironment(options.environment), fetch = options.fetch;
   const request = async (
     input: Omit<ControlRequestInput, "environment">,
     scope: ReturnType<typeof operation>,

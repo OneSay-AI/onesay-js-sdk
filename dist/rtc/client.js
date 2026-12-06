@@ -1,6 +1,6 @@
 import { createBrowserAuth } from "../auth/token-provider.js";
 import { resolveContractProtocolDeclaration } from "../control/contract-protocol.js";
-import { buildBrowserControlRequest } from "../control/request-plan.js";
+import { buildBrowserControlRequest, resolveSdkEnvironment } from "../control/request-plan.js";
 import { executeControlRequest } from "../control/client.js";
 import { isPlainObject, parseStrictWireJSON } from "../control/strict-json.js";
 import { OneSayError } from "../errors/onesay-error.js";
@@ -84,12 +84,14 @@ const CONNECTION_MISMATCH = "sdk.rtc_connection_mismatch";
 const mismatch = (message, connectionId) => new OneSayError("message_invalid", message, { retryable: false, type: CONNECTION_MISMATCH, resourceId: connectionId });
 /** Internal composition entry: package consumers use OneSayClient.rtc. */
 export function createRTCClient(options) {
-    if (!options || !Object.hasOwn(SDK_ENVIRONMENTS, options.environment))
+    // An absent environment is Production; one the SDK does not know is refused, as before.
+    if (!options || (options.environment !== undefined && (typeof options.environment !== "string" ||
+        !Object.hasOwn(SDK_ENVIRONMENTS, options.environment))))
         throw invalid("Unknown OneSay environment. For environment \"custom\", call setCustomEndpoints first.");
     const validatedAuth = createBrowserAuth(options);
     const declaredProtocol = resolveContractProtocolDeclaration(options);
     const auth = { tokenProvider: validatedAuth.tokenProvider };
-    const environment = options.environment, fetch = options.fetch;
+    const environment = resolveSdkEnvironment(options.environment), fetch = options.fetch;
     const request = async (input, scope, responseType = "RTCConnectionResponse", admissionOptions) => {
         scope.check();
         const plan = await scope.race(buildBrowserControlRequest({

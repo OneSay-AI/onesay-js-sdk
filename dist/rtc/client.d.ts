@@ -21,8 +21,8 @@ export type RTCConnection = Readonly<{
 }>;
 export type RTCSessionState = "connected" | "reconnecting" | "closed";
 export type RTCOperationOptions = {
-    signal?: AbortSignal;
-    timeoutMs?: number;
+    signal?: AbortSignal | undefined;
+    timeoutMs?: number | undefined;
 };
 export type RTCMutationOptions = RTCOperationOptions & {
     idempotencyKey?: string;
@@ -102,7 +102,7 @@ export interface RTCClient {
     revoke(connectionId: string, options?: RTCMutationOptions): Promise<RTCConnection>;
 }
 export type RTCClientOptions = ContractProtocolOptions & {
-    environment: SdkEnvironment;
+    environment?: SdkEnvironment;
     tokenProvider: BrowserAuthConfig["tokenProvider"];
     fetch?: FetchTransport;
 };

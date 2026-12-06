@@ -10,24 +10,33 @@ export interface ControlRequestPlan {
     body?: string | undefined;
     requiredGrants: readonly Grant[];
 }
+/** The environment a call uses when it names none: Production. */
+export declare const DEFAULT_SDK_ENVIRONMENT: SdkEnvironment;
+/** The named environment, or Production when none is named. Each caller still refuses an environment the SDK does not know, as before
+ *  (the release's "custom" environment is known only after setCustomEndpoints). */
+export declare function resolveSdkEnvironment(environment?: SdkEnvironment): SdkEnvironment;
 export interface ControlRequestInput extends ContractProtocolOptions {
     operationId: SdkPublicApiOperationId;
-    environment: SdkEnvironment;
+    /** Optional: Production when absent or undefined (a Consent context's absent environment is passed on as undefined; callers built with
+     *  exactOptionalPropertyTypes, such as the Developer Portal, need the explicit undefined). */
+    environment?: SdkEnvironment | undefined;
     path?: Readonly<Record<string, string>>;
     query?: Readonly<Record<string, string | number | boolean | undefined>>;
     body?: unknown;
-    idempotencyKey?: string;
+    idempotencyKey?: string | undefined;
     delegationId?: string;
 }
 export declare function buildBrowserControlRequest(input: ControlRequestInput, auth: BrowserAuthConfig): Promise<ControlRequestPlan>;
 export declare function buildServerControlRequest(input: ControlRequestInput, auth: ServerAuthConfig): Promise<ControlRequestPlan>;
 export interface DeviceProvisioningExchangeInput {
-    environment: SdkEnvironment;
+    /** Optional: Production when absent. */
+    environment?: SdkEnvironment;
     provisioningCode: string;
     idempotencyKey: string;
 }
 export interface DeviceAccessTokenExchangeInput {
-    environment: SdkEnvironment;
+    /** Optional: Production when absent. */
+    environment?: SdkEnvironment;
     deviceSecret: string;
     idempotencyKey: string;
 }

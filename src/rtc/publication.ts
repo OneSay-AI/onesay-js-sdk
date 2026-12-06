@@ -16,7 +16,7 @@ type Context = {
   room: RTCRuntime; closed(): boolean;
   publicationSlots?: Set<string>;
   /** Selected mode: install the issued sender key before native publish. */
-  beforePublish?(scope: ReturnType<typeof operation>): Promise<void>;
+  beforePublish?: ((scope: ReturnType<typeof operation>) => Promise<void>) | undefined;
 };
 const safeError = (error: unknown, resourceId?: string): OneSayError => error instanceof OneSayError
   ? new OneSayError(error.code, error.message, { retryable: error.retryable, type: error.type, status: error.status, requestId: error.requestId, resourceId: resourceId ?? error.resourceId })

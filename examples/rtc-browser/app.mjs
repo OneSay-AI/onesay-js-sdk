@@ -1,7 +1,4 @@
-import { OneSayClient, ERROR_CODES, setCustomEndpoints } from '@onesay/sdk';
-
-// Replace these with the URLs OneSay gave you.
-setCustomEndpoints({ controlApi: 'https://YOUR_CONTROL_API_HOST/v1', realtime: 'wss://YOUR_REALTIME_HOST/v1' });
+import { OneSayClient, ERROR_CODES } from '@onesay/sdk';
 import { SPEC_SHA256, createConsentRequest, decideConsentRequest, normalizeConsentAction } from '@onesay/sdk';
 import { createRTCExample, EXAMPLE_LOCALES, EXAMPLE_MESSAGES, exampleLocale } from './sample.mjs';
 
@@ -28,12 +25,13 @@ for (const link of document.querySelectorAll('[data-locale]')) link.addEventList
 });
 let token = '', pending;
 const show = value => { byId('result').textContent = JSON.stringify(value, null, 2); };
-const options = { environment: 'custom', tokenProvider: async () => token };
+// The SDK uses Production when the options name no environment.
+const options = { tokenProvider: async () => token };
 const client = new OneSayClient(options);
 const sample = createRTCExample(client, show, state => {
   // Keep asynchronous lifecycle observations separate from operation receipts.
   byId('connection-state').textContent = JSON.stringify(state, null, 2);
-}, { environment: options.environment, auth: { tokenProvider: options.tokenProvider }, registryDigest: SPEC_SHA256,
+}, { auth: { tokenProvider: options.tokenProvider }, registryDigest: SPEC_SHA256,
   consent: { normalizeConsentAction, createConsentRequest, decideConsentRequest } });
 const operations = Object.freeze(['currentUser', 'prepareConsent', 'decideConsent', 'createRoom', 'createAppSession', 'connect',
   'publishLocalMicrophone', 'mute', 'unmute', 'stopLocalMicrophone', 'listPeers', 'watchPeers', 'setPeerSubscribed',
