@@ -13,6 +13,7 @@ Add OneSay voice to web and Node.js applications: realtime RTC sessions, guest A
 | Capability | Summary |
 | --- | --- |
 | Guest Agent calls | Connect browser visitors via `connectGuestAgentCall` (backend `tokenSource` or direct call link, with no login and no browser API key), control local Agent audio mute, reconnect automatically, and observe or update visitor content consent (`grantVisitorContentConsent`, `withdrawVisitorContentConsent`) |
+| LiveKit `TokenSource` bridge | Create a pre-join `OneSayTokenSource` via `createOneSayTokenSource` (guest, authenticated with HTTP 202 retry, or device modes) for direct composition with upstream LiveKit `TokenSource` consumers such as `@onesay/react-native` |
 | RTC sessions | Join Rooms with microphone admission at connect, publish browser microphones directly under join token grants, receive audio via default subscription, mute or restrict peers locally, and close cleanly |
 | RTC data, streams, RPC & data tracks | Send and receive Room packets, text/byte streams, peer RPC, and named data tracks directly over the media connection under the join token's `canPublishData` grant |
 | AI Agents | Create, inspect, and stop AI Agents in a Room |
@@ -31,7 +32,7 @@ Add OneSay voice to web and Node.js applications: realtime RTC sessions, guest A
 Install directly from GitHub over HTTPS:
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.0
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.1
 ```
 
 Using `git+https://` avoids requiring a GitHub SSH key (npm's shorter `github:` syntax fetches over SSH).

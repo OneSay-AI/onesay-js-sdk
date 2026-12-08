@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
   "ping"
 ] as const;
 export const SDK_PACKAGE_NAME = "@onesay/sdk" as const;
-export const SDK_PACKAGE_VERSION = "0.3.0" as const;
+export const SDK_PACKAGE_VERSION = "0.3.1" as const;
 export const SDK_PACKAGE_LICENSE = "Apache-2.0" as const;
 export const SDK_ENVIRONMENTS = {
   "production": {
@@ -973,7 +973,7 @@ export const SDK_PUBLIC_API_OPERATIONS = {
     "method": "POST",
     "pagination": "none",
     "path": "/webhook-endpoints/{webhook_endpoint_id}/enable",
-  }
+  },
 } as const;
 export const ROOM_EVENTS = {
   "Connected": "room.connected",

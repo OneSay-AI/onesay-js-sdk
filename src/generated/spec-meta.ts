@@ -178,7 +178,10 @@ export const ERROR_CODES = [
   "agent_verbatim_speech_unsupported",
   "agent_output_disabled",
   "agent_control_timeout",
-  "agent_control_unsupported"
+  "agent_control_unsupported",
+  "device_already_claimed",
+  "pairing_code_invalid",
+  "pairing_session_expired"
 ] as const;
 export const BINARY_AUDIO_HEADER_BYTES = 32 as const;
 export const BINARY_AUDIO_FIELD_OFFSETS = {

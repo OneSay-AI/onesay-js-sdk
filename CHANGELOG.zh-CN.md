@@ -2,18 +2,27 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
-## 未发布
+## 0.3.1（预览版）
+
+### 新增
+
+- **纯增量新增`createOneSayTokenSource`以对接上游LiveKit `TokenSource`组合。** 新增导出`createOneSayTokenSource`以及`OneSayTokenSource`、`OneSayTokenSourceOptions`、`OneSayGuestTokenSourceOptions`、`OneSayAuthenticatedTokenSourceOptions`、`OneSayDeviceTokenSourceOptions`、`OneSayTokenSourceFetchOptions`、`OneSayTokenSourceResponse`与`OneSayTokenSourceAdmission`。支持访客通话链接（`POST /v1/agent-calls/join`，支持内存态`rejoin_secret`轮换与`clearSecrets()`）、已认证房间（`POST /v1/rtc/connections`，支持HTTP 202准备重试与`BrowserControlClient`）以及设备发起通话（`POST /v1/devices/{deviceId}/agent-calls`），供`@onesay/react-native`等上游LiveKit `TokenSource`调用方直接复用，零`livekit-client`运行时耦合且不以本地系统时钟校验JWT过期。
+- **RFC 8628硬件配对错误码。** `ERROR_CODES`新增`pairing_code_invalid`、`pairing_session_expired`与`device_already_claimed`。
 
 ### 变更
 
 - **生产环境成为默认环境（`environment`改为可选）。** `OneSayClient`、`buildBrowserControlRequest`、`buildServerControlRequest`、设备交换辅助函数和`buildRealtimeConnectPlan`在省略`environment`时默认连接OneSay生产环境（`DEFAULT_SDK_ENVIRONMENT`给出这个默认值）。显式传入`environment`时行为与之前一致，未知值仍会被拒绝。`examples/rtc-browser`不再调用`setCustomEndpoints`或指定`environment`；连接其他地域的节点时，仍可使用`setCustomEndpoints`配合`environment: "custom"`。
 - **用户同意客户端辅助函数不再要求在上下文中传入`environment`。** `getConsentRequest`、`createConsentRequest`、`decideConsentRequest`、`getProtocolConsentRequest`、`createProtocolConsentRequest`和`decideProtocolConsentRequest`接受`{}`或`{ idempotencyKey }`，省略`environment`时默认使用生产环境。
 - **兼容TypeScript的`exactOptionalPropertyTypes`。** SDK接受的可选配置属性现在允许显式传入`undefined`，效果与省略相同；运行时行为不变。
-- **运行环境要求不变。** `livekit-client`仍为2.22.3，最低运行环境仍为Node.js 22.12或更高版本（`engines`；我用Node.js 24测试）。
+- **完全向后兼容0.3.0。** 既有全部`OneSayClient`、`client.rtc`、`connectGuestAgentCall`、默认接口协议5（`SPEC_SHA256`）与可选接口协议6接口保持不变。`livekit-client`仍为2.22.3，最低运行环境仍为Node.js 22.12或更高版本（`engines`）。
 
 ### 修复
 
 - **`createConsentRequest`支持校验带有服务端绑定值的确认请求。** 当服务端为确认请求绑定了具体值（通过`presentation.server_bound`返回，例如保留期限）并将其计入`request_digest`时，`createConsentRequest`现在会把该值纳入摘要校验，不再将有效响应误判为无效。
+
+### 已知问题
+
+- `mute()`或`unmute()`失败时，麦克风的发布会结束：请重新发布。
 
 ## 0.3.0（预览版）
 

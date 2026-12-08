@@ -13,6 +13,7 @@
 | 能力 | 说明 |
 | --- | --- |
 | 访客AI Agent通话 | 通过`connectGuestAgentCall`让浏览器访客免登录接入AI Agent通话（支持后端`tokenSource`或直接通话链接，浏览器不持有API密钥），支持本地静音Agent音频、自动重连，以及观察和更新访客内容同意（`grantVisitorContentConsent`、`withdrawVisitorContentConsent`） |
+| LiveKit `TokenSource`桥接 | 通过`createOneSayTokenSource`创建加入前`OneSayTokenSource`（支持访客、带HTTP 202重试的已认证模式与设备模式），供`@onesay/react-native`等上游LiveKit `TokenSource`调用方直接组合 |
 | RTC会话 | 连接时一并准入麦克风并加入房间，按加入令牌权限直接发布浏览器麦克风，通过默认订阅接收音频，支持本地静音或限制对端订阅并干净关闭会话 |
 | RTC数据、流、RPC与数据轨道 | 按加入令牌的`canPublishData`权限通过媒体连接直接收发房间数据包、文本/字节流、对端RPC与命名数据轨道 |
 | AI Agent | 在房间内创建、读取与停止AI Agent |
@@ -31,7 +32,7 @@
 直接通过HTTPS从GitHub安装：
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.0
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.1
 ```
 
 使用`git+https://`无需配置GitHub SSH密钥（npm简写`github:`通过SSH拉取）。

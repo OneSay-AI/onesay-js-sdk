@@ -2,18 +2,27 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 0.3.1 (preview)
+
+### Added
+
+- **Additive `createOneSayTokenSource` bridge for upstream LiveKit `TokenSource` composition.** Exported `createOneSayTokenSource` together with `OneSayTokenSource`, `OneSayTokenSourceOptions`, `OneSayGuestTokenSourceOptions`, `OneSayAuthenticatedTokenSourceOptions`, `OneSayDeviceTokenSourceOptions`, `OneSayTokenSourceFetchOptions`, `OneSayTokenSourceResponse`, and `OneSayTokenSourceAdmission`. Supports guest call links (`POST /v1/agent-calls/join` with in-memory `rejoin_secret` rotation and `clearSecrets()`), authenticated Rooms (`POST /v1/rtc/connections` with HTTP 202 preparation retry and `BrowserControlClient` support), and device-initiated calls (`POST /v1/devices/{deviceId}/agent-calls`) for direct reuse by `@onesay/react-native` and upstream LiveKit `TokenSource` consumers, with zero `livekit-client` coupling and zero local wall-clock JWT expiry checks.
+- **RFC 8628 hardware pairing error codes.** `ERROR_CODES` includes `pairing_code_invalid`, `pairing_session_expired`, and `device_already_claimed`.
 
 ### Changed
 
 - **Production is now the default environment (`environment` is optional).** `OneSayClient`, `buildBrowserControlRequest`, `buildServerControlRequest`, the Device exchange helpers and `buildRealtimeConnectPlan` target OneSay Production when `environment` is omitted (`DEFAULT_SDK_ENVIRONMENT` names this default). Passing an explicit `environment` works as before, and unknown values are still refused. `examples/rtc-browser` no longer calls `setCustomEndpoints` or sets `environment`; `setCustomEndpoints` with `environment: "custom"` remains available for another regional node.
 - **Consent client helpers no longer require `environment` in context.** `getConsentRequest`, `createConsentRequest`, `decideConsentRequest`, `getProtocolConsentRequest`, `createProtocolConsentRequest` and `decideProtocolConsentRequest` accept `{}` or `{ idempotencyKey }` and default to Production when `environment` is omitted.
 - **TypeScript `exactOptionalPropertyTypes` compatibility.** Optional SDK option properties accept an explicit `undefined` with the same effect as omitting them; runtime behavior is unchanged.
-- **Runtime requirements unchanged.** `livekit-client` remains 2.22.3, and the minimum runtime remains Node.js 22.12 or later (`engines`; I test with Node.js 24).
+- **Full backwards compatibility with 0.3.0.** All existing `OneSayClient`, `client.rtc`, `connectGuestAgentCall`, default Contract Protocol 5 (`SPEC_SHA256`), and opt-in Contract Protocol 6 APIs remain unchanged. `livekit-client` remains 2.22.3, and the minimum runtime remains Node.js 22.12 or later (`engines`).
 
 ### Fixed
 
 - **`createConsentRequest` accepts confirmations with server-bound values.** When the server binds a value on the confirmation itself (returned in `presentation.server_bound`, such as a retention period) and includes it in `request_digest`, `createConsentRequest` now includes that value when verifying the digest instead of rejecting the response as invalid.
+
+### Known issues
+
+- A `mute()` or `unmute()` that fails ends the microphone's publication: publish it again.
 
 ## 0.3.0 (preview)
 

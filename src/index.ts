@@ -35,3 +35,14 @@ export type { RTCAgents, RTCAgentExecution, RTCAgentPlayback, RTCCreateAgentOpti
 export type { RTCSubscribedAgentState, RTCSubscribedAgentStateValue } from "./rtc/subscribed-agent-state.ts";
 export { connectGuestAgentCall, grantVisitorContentConsent, withdrawVisitorContentConsent } from "./rtc/guest-agent-call.ts";
 export type * from "./rtc/guest-agent-call-types.ts";
+export { createOneSayTokenSource } from "./rtc/token-source.ts";
+export type {
+  OneSayAuthenticatedTokenSourceOptions,
+  OneSayDeviceTokenSourceOptions,
+  OneSayGuestTokenSourceOptions,
+  OneSayTokenSource,
+  OneSayTokenSourceAdmission,
+  OneSayTokenSourceFetchOptions,
+  OneSayTokenSourceOptions,
+  OneSayTokenSourceResponse,
+} from "./rtc/token-source.ts";

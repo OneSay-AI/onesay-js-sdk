@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "onesay-js-sdk",
-  "version": "v0.3.0",
+  "version": "v0.3.1",
   "files": [
     {
       "path": ".gitattributes",
@@ -15,13 +15,13 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 34338,
-      "sha256": "312bbbc945c2a8bc947b8ab93b3e3b2b71495ee85feb2e1329e300e615e7a073"
+      "bytes": 35640,
+      "sha256": "f9b626e623928735c35db60f273a5bf65d8d28d4c23c2fdbdb0c70c8fdc7e778"
     },
     {
       "path": "CHANGELOG.zh-CN.md",
-      "bytes": 33270,
-      "sha256": "ddb992075fa66a6cfd3f1dbbe17cea8d5e51c613db370bedb466692e42005cc6"
+      "bytes": 34505,
+      "sha256": "a0d1d5c39a11dc2e53111b8c41626639e74800b891c0048b05ec1072ba40115c"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -45,13 +45,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 6658,
-      "sha256": "e7e8f00426f4e850e54eb4568409bd97e702c1ddcc565776000f46d5957020c0"
+      "bytes": 6921,
+      "sha256": "b75fabc2a76530154233099ac80ac3d47e6e3f6f12256b8200b942ef3ace5870"
     },
     {
       "path": "README.zh-CN.md",
-      "bytes": 6544,
-      "sha256": "b814180342f72f8771e6ca0af828b55b2ddebc8853f637f67af913ef99757929"
+      "bytes": 6794,
+      "sha256": "cb07d3a7fcead3c3f98280e622f533859eacdc0ad20717099b43472bafe2341f"
     },
     {
       "path": "SECURITY.md",
@@ -281,32 +281,32 @@
     {
       "path": "dist/generated/sdk-contract.d.ts",
       "bytes": 32053,
-      "sha256": "6eee277e43db31f279b4061850a6e389b1cbf1b46edea564e1f85c8f2a8b3bff"
+      "sha256": "ac112cd7141a5a7cdd6183d8bc86913f692a36c0b3d3a18dae193e7ec6fc805e"
     },
     {
       "path": "dist/generated/sdk-contract.js",
-      "bytes": 29632,
-      "sha256": "458d5f686c5a0e10658093a82a9844f5d4fdb7bb8b2b45c98de80519823766d4"
+      "bytes": 29633,
+      "sha256": "09f391c6f2717b49e5c38c8b2e84c19c40c362be1a47a95140544341a6c92cfb"
     },
     {
       "path": "dist/generated/spec-meta.d.ts",
-      "bytes": 6511,
-      "sha256": "02838f13346872e10bd8453c41c419b7aaeff7b34ccff1974065da632deb1331"
+      "bytes": 6588,
+      "sha256": "827a07d18cfacc22af60c4a939f74c042bb952da171a74b19ddbe882de86b4f1"
     },
     {
       "path": "dist/generated/spec-meta.js",
-      "bytes": 6792,
-      "sha256": "702aeb988b62e629ba9b261f9e9f5d61855c9eabc9b344605b845e5addd76967"
+      "bytes": 6881,
+      "sha256": "2d8ab25da09b8b49882a3e506b78d621389f20093ad40428ea1e04896f6ad2f8"
     },
     {
       "path": "dist/index.d.ts",
-      "bytes": 2374,
-      "sha256": "8d78940288c1e3fd8b06e2531c54cb78607588df8f393960f4a5407831fdfc00"
+      "bytes": 2718,
+      "sha256": "a4949917b2d0648755a3ced01150cb4e9798d4679b1780ab7feba002f49a77de"
     },
     {
       "path": "dist/index.js",
-      "bytes": 1045,
-      "sha256": "dfb77bb7d814456de8e46da7bbeac18b1b995c143ed1a04839c00d2f3029569b"
+      "bytes": 1110,
+      "sha256": "d9b344e00c9834ef545c0a1e24e33f0e7e72ef7236b53a5dd2d739d0661d62b1"
     },
     {
       "path": "dist/onesay-client.d.ts",
@@ -619,6 +619,16 @@
       "sha256": "85e66f3f40c811f8d50f99ea39c72daf81257c5fd83f1c75def3c10e4361ea12"
     },
     {
+      "path": "dist/rtc/token-source.d.ts",
+      "bytes": 4340,
+      "sha256": "8bfb35126e8b1156c3edcb2a5c27d3f994c2786ef2bba77dfe71e86376e458d5"
+    },
+    {
+      "path": "dist/rtc/token-source.js",
+      "bytes": 30621,
+      "sha256": "14fe6d3c4f9c14fb34661be9cb2107da1cd107a6e7af9ea95df55f148a9b0291"
+    },
+    {
       "path": "dist/task/client.d.ts",
       "bytes": 1804,
       "sha256": "59d1396dc90b251766c4f4f7939e92305bfbd3b78d076a89be98f0717c9c7601"
@@ -686,7 +696,7 @@
     {
       "path": "examples/rtc-browser/package.json",
       "bytes": 236,
-      "sha256": "9df55c63edf3cd9c391ba5c1e99dc61f2b3b529c541d6e0f5e9b492dcaa511a5"
+      "sha256": "88db1ae41b0d8fc541c6817e745bfbb86a5da51f70aca1d0be1657fdfd23f38f"
     },
     {
       "path": "examples/rtc-browser/sample.mjs",
@@ -706,12 +716,12 @@
     {
       "path": "package-lock.json",
       "bytes": 7051,
-      "sha256": "7cf0abf01d740bda4a46f25ea72a8de6d551093bf7efdeeec4c714a2336d6577"
+      "sha256": "a9902daaa230428b3b0e22fbc6ad547e190623d1ead7cf152d6a74ee44b48a1e"
     },
     {
       "path": "package.json",
       "bytes": 1192,
-      "sha256": "f66e4746b23888ef76022fd8434a8e4835b6dd0331fc5ba3618033b44b830669"
+      "sha256": "7641d161bf0d0a3e5376c73dea744d16e4beef099781bcdf16b7439caf384186"
     },
     {
       "path": "scripts/build.mjs",
@@ -815,18 +825,18 @@
     },
     {
       "path": "src/generated/sdk-contract.ts",
-      "bytes": 26053,
-      "sha256": "2baca7783e01affc7182fa81dfd393d940b28e454f8691ebe15fff1a10e5bc81"
+      "bytes": 26054,
+      "sha256": "bd25516c1277208bd511befd3553e2329905901558e8717050930127ab1fde95"
     },
     {
       "path": "src/generated/spec-meta.ts",
-      "bytes": 6828,
-      "sha256": "b5f8967e8695121fce84246c11b93978166572cc86da329ba39d5e7d1ee6f188"
+      "bytes": 6911,
+      "sha256": "a8feb3a768128becc540bcdb3a159ffd17c01f017b76ea0de2e694c786018d4e"
     },
     {
       "path": "src/index.ts",
-      "bytes": 2381,
-      "sha256": "6a4727791e1fd22bb335cbc3aa5da790db18ee04c2191ad6d4a52c7c840ffff9"
+      "bytes": 2741,
+      "sha256": "248afbf3d7695b83f0b7377dd0816d921efc8800a2b817ee636b6f348f90454a"
     },
     {
       "path": "src/onesay-client.ts",
@@ -982,6 +992,11 @@
       "path": "src/rtc/subscription.ts",
       "bytes": 8549,
       "sha256": "1d3db80bc8725814a7abdeb8c909d652feff0922f16a31dfa4f99c6d74556867"
+    },
+    {
+      "path": "src/rtc/token-source.ts",
+      "bytes": 33951,
+      "sha256": "5eb9092242cacdbdf9a518c2b6f6f0dc6fe3eec6a293df10d1c825964f07d670"
     },
     {
       "path": "src/task/client.ts",
