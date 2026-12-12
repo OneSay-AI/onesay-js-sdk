@@ -16,14 +16,17 @@ function optionsShape(value: unknown, allowed: ReadonlySet<string>): void {
 function snapshot(options: RTCCreateAgentOptions): ConsentAgentExecutionCreateInput {
   optionsShape(options, createKeys);
   requireID("room", options.roomId); requireID("appsess", options.appSessionId);
+  // The call length is optional (no call ends by time); when given it is still checked and sent.
   if (!Array.isArray(options.publicationIds) || options.publicationIds.length > 32 ||
-      options.publicationIds.some(id => typeof id !== "string") || !Number.isSafeInteger(options.maxDurationSeconds)) {
+      options.publicationIds.some(id => typeof id !== "string") ||
+      (options.maxDurationSeconds !== undefined && !Number.isSafeInteger(options.maxDurationSeconds))) {
     throw invalid("Invalid RTC Agent input selection or duration.");
   }
   // Detach all caller-owned state before canonical normalization/token lookup.
   // This is input validation only: the server remains the sole authority.
   return { room_id: options.roomId, app_session_id: options.appSessionId, mode: options.mode,
-    publication_ids: [...options.publicationIds], max_duration_seconds: options.maxDurationSeconds,
+    publication_ids: [...options.publicationIds],
+    ...(options.maxDurationSeconds === undefined ? {} : { max_duration_seconds: options.maxDurationSeconds }),
     ...(options.resultProfile === undefined ? {} : { result_profile: options.resultProfile }) };
 }
 function playback(value: AgentPlaybackObservation | null): RTCAgentPlayback | null {

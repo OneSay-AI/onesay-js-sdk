@@ -1,6 +1,8 @@
 import { AudioSignalBacklog, type AudioFrameInput } from "../audio/audio-signal-backlog.ts";
+import { defaultAllowedRealtimeOrigins, resolveSdkRegionEndpoints, type SdkRegion } from "../control/region.ts";
+import { resolveSdkEnvironment } from "../control/request-plan.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
-import { SDK_ENVIRONMENTS } from "../generated/sdk-contract.ts";
+import { SDK_ENVIRONMENTS, type SdkEnvironment } from "../generated/sdk-contract.ts";
 import type { RealtimeConnectPlan } from "./connect-plan.ts";
 import { isRealtimeServerEnvelope, isRealtimeClientEnvelope, type RealtimeEvent } from "./event-envelope.ts";
 export type { RealtimeEvent } from "./event-envelope.ts";
@@ -37,6 +39,8 @@ export interface RealtimeClientOptions {
   maxQueuedEventBytes?: number;
   maxBufferedAudioBytes?: number;
   connectTimeoutMs?: number;
+  environment?: SdkEnvironment | undefined;
+  region?: SdkRegion | undefined;
   allowedRealtimeOrigins?: readonly string[];
   allowInsecureLoopback?: boolean;
   onTranscript?: (projection: TranscriptProjection) => void;
@@ -158,7 +162,24 @@ export class RealtimeClient {
     if (!Number.isSafeInteger(this.maxQueuedEventBytes) || this.maxQueuedEventBytes < 1) throw new OneSayError("message_invalid", "maxQueuedEventBytes must be a positive safe integer.", { retryable: false });
     this.connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
     if (!Number.isSafeInteger(this.connectTimeoutMs) || this.connectTimeoutMs < 1) throw new OneSayError("message_invalid", "connectTimeoutMs must be a positive safe integer.", { retryable: false });
-    this.allowedRealtimeOrigins = new Set(options.allowedRealtimeOrigins ?? Object.values(SDK_ENVIRONMENTS).map((environment) => new URL(environment.realtime).origin));
+    const { environment, region, allowedRealtimeOrigins } = options;
+    if ((environment !== undefined || region !== undefined) && allowedRealtimeOrigins !== undefined) {
+      throw new OneSayError("message_invalid", "Cannot combine environment or region with allowedRealtimeOrigins.", { retryable: false });
+    }
+    let resolvedAllowedOrigins: readonly string[];
+    if (allowedRealtimeOrigins !== undefined) {
+      resolvedAllowedOrigins = allowedRealtimeOrigins;
+    } else if (region !== undefined) {
+      resolvedAllowedOrigins = [new URL(resolveSdkRegionEndpoints(resolveSdkEnvironment(environment), region).realtime).origin];
+    } else if (environment !== undefined) {
+      if (typeof environment !== "string" || !Object.hasOwn(SDK_ENVIRONMENTS, environment)) {
+        throw new OneSayError("message_invalid", "Unknown OneSay environment.", { retryable: false });
+      }
+      resolvedAllowedOrigins = [new URL(SDK_ENVIRONMENTS[environment].realtime).origin];
+    } else {
+      resolvedAllowedOrigins = defaultAllowedRealtimeOrigins(Object.values(SDK_ENVIRONMENTS));
+    }
+    this.allowedRealtimeOrigins = new Set(resolvedAllowedOrigins);
     this.allowInsecureLoopback = options.allowInsecureLoopback ?? false;
     this.backlog = new AudioSignalBacklog(options.maxBufferedAudioBytes);
     this.onTranscript = options.onTranscript;

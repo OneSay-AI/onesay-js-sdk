@@ -2,6 +2,31 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.4.0 (preview)
+
+### Added
+
+- **Optional Production region selection (`SDK_REGIONS`).** Exported `SDK_REGIONS`, `SdkRegion`, `SdkRegionFor`, `SdkRegionEndpoints`, `isDeclaredSdkRegion`, `isKnownSdkRegion`, `resolveSdkRegion`, `resolveSdkRegionEndpoints`, and `defaultAllowedRealtimeOrigins`. Pass `region: "primary"` (default, `https://api.onesay.com/v1` and `wss://realtime.onesay.com/v1`) or `region: "cell2"` (`https://api.onesay.cloud/v1` and `wss://realtime.onesay.cloud/v1`) across `OneSayClient`, `BrowserControlClient`, `ServerControlClient`, `TaskClient`, `RealtimeClient`, `buildRealtimeConnectPlan`, Control request plans, Device exchanges, Consent helpers, and authenticated `createOneSayTokenSource`. Invalid regions or conflicting `region` + `environment: "custom"` / explicit URL combinations fail closed with `message_invalid`.
+- **Opt-in Contract Protocol 7 and 8 identities.** Added `CONTRACT_PROTOCOL_IDENTITIES[7]` (`24a36dbdc049996010ac0bfe5a209967d9f23dc7f7915a7f979363eb9f1fedd5`) and `CONTRACT_PROTOCOL_IDENTITIES[8]` (`4f49b0e27f0fd7c3e158ea8b64a6b3225de862aed4745483342ffbc789b60227`), added `getRTCMediaKeys` to `CONTRACT_PROTOCOL_DECLARATION_OPERATIONS`, and updated `GRANTS` and `ERROR_CODES` with published Agent Profile entries (`agent.profile.read`, `agent.profile.update`, `agent_profile_version_stale`, `agent_profile_invalid`, `agent_profile_binding_requires_republish`). Contract Protocol 5 (`SPEC_SHA256`) remains the default for backwards compatibility.
+- **Pre-join RTC preparation split (`client.rtc.prepare()`).** Exported `RTCPreparedConnection` and `client.rtc.prepare()` so callers can complete server admission and obtain connection material before invoking `join()` (or cancel cleanly with `discard()`).
+- **`agent` option of the authenticated token source.** `createOneSayTokenSource({ mode: "authenticated", ... })` takes `agent: { mode: "realtime" }` to ask OneSay to start the Room's realtime Agent together with the connection, as the Android, C++ and Flutter token sources already do. It needs `microphoneSourceId` and a request the user makes directly: with `delegationId`, or in any other shape, it is refused before any network call. The type `OneSayRTCConnectionAgentOptions` is exported.
+- **Join-issued E2EE keys with server-pushed reliable rotation.** E2EE sessions now receive initial key material at join and apply server-pushed reliable rotations over LiveKit `DataReceived` (`onesay.e2ee.rotate`), installing receiver keys before sender keys with coalesced rotation and bounded self-heal backoff while retiring the legacy 15-second media-key polling loop and client-clock expiry checks.
+
+### Changed
+
+- **Device mode defaults to the Agent profile `call`.** `createOneSayTokenSource({ mode: "device" })` now sends `agentProfile` `call` when you omit it: the Environment's realtime AI Agent and the one Agent profile OneSay offers. The earlier default, `voice.realtime.v1`, is not an Agent profile, so no Agent joined those calls. The service refuses any other profile with 404 `resource_not_found` (`details.resource` is `agent_profile`) before it creates anything.
+- **`client.rtc.agents.create()` no longer requires `maxDurationSeconds`.** Calls end on hang-up, explicit stop, or balance exhaustion rather than a mandatory client duration cap.
+- **Removed client-clock expiry refusals.** Join admission in `client.ts` no longer rejects connection material against local `Date.now()` (LiveKit and OneSay servers judge expiry), and Consent snapshot transition validation makes `observedAt` optional without local-clock expiry rejection when omitted.
+- **Runtime requirements unchanged.** `livekit-client` remains 2.22.3, and the minimum runtime remains Node.js 22.12 or later (`engines`).
+
+### Deprecated
+
+- **LiveKit's agent members of `OneSayTokenSourceFetchOptions`.** `agentName`, `agentMetadata` and `deployment` stay declared and are marked `@deprecated`: OneSay chooses the Agent on the server before the join, so `fetch()` ignores them, as it always has. Code that writes them keeps compiling; to ask for the Room's realtime Agent, use the authenticated source's `agent` option.
+
+### Known issues
+
+- A `mute()` or `unmute()` that fails ends the microphone's publication: publish it again.
+
 ## 0.3.1 (preview)
 
 ### Added

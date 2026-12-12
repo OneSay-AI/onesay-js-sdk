@@ -4,6 +4,8 @@ import { projectConnectionQuality } from "./quality.js";
 // Internal dependency adapter. The public SDK does not export a native Room;
 // current OneSay admission and business projections belong to the RTC facade.
 // Dynamic import keeps task-only consumers from initializing the media SDK.
+export const MEDIA_KEY_ROTATION_TOPIC = "onesay.e2ee.rotate";
+const MAX_MEDIA_KEY_ROTATION_NOTICE_BYTES = 512;
 export async function createNativeRoom(encryption) {
     const { Room } = await import("livekit-client");
     return new Room({
@@ -215,6 +217,44 @@ export function adaptNativeRoom(room, sdk) {
             if (!room.hasE2EESetup)
                 throw new OneSayError("resource_state_invalid", "RTC media encryption is unavailable.", { retryable: false, type: "sdk.rtc_encryption" });
             await room.setE2EEEnabled(true);
+        },
+        onMediaKeyRotationNotice(listener) {
+            if (!sdk.RoomEvent?.DataReceived || sdk.DataPacket_Kind?.RELIABLE === undefined)
+                return () => { };
+            const receive = (payload, participant, kind, topic) => {
+                // Server-origin verification: LiveKit server SendData delivers with
+                // participant === undefined. Peer-origin publishData always sets participant !== undefined
+                // and is dropped here with zero HTTP requests.
+                if (participant !== undefined || kind !== sdk.DataPacket_Kind.RELIABLE || topic !== MEDIA_KEY_ROTATION_TOPIC ||
+                    !(payload instanceof Uint8Array) || payload.byteLength === 0 || payload.byteLength > MAX_MEDIA_KEY_ROTATION_NOTICE_BYTES) {
+                    return;
+                }
+                listener(new Uint8Array(payload));
+            };
+            room.on(sdk.RoomEvent.DataReceived, receive);
+            return () => { room.off(sdk.RoomEvent.DataReceived, receive); };
+        },
+        onEncryptionError(listener) {
+            if (!sdk.RoomEvent?.EncryptionError)
+                return () => { };
+            const onError = (_error, participant) => {
+                const identity = typeof participant?.identity === "string" && participant.identity ? participant.identity : undefined;
+                listener(identity);
+            };
+            room.on(sdk.RoomEvent.EncryptionError, onError);
+            return () => { room.off(sdk.RoomEvent.EncryptionError, onError); };
+        },
+        onTrackSubscribed(listener) {
+            if (!sdk.RoomEvent?.TrackSubscribed)
+                return () => { };
+            const onSubscribed = (_track, _publication, participant) => {
+                if (participant && typeof participant.identity === "string" && participant.identity &&
+                    room.remoteParticipants.get(participant.identity) === participant) {
+                    listener(participant.identity);
+                }
+            };
+            room.on(sdk.RoomEvent.TrackSubscribed, onSubscribed);
+            return () => { room.off(sdk.RoomEvent.TrackSubscribed, onSubscribed); };
         },
         get connectionQuality() { return projectConnectionQuality(room.localParticipant.connectionQuality); },
         onConnectionQualityChanged(listener) {
@@ -500,6 +540,7 @@ export function adaptNativeRoom(room, sdk) {
                 // LiveKit supplies the actual participant from its normalized sender.
                 // Never infer identity from payload bytes, metadata or a missing sender.
                 if (!participant || room.remoteParticipants.get(participant.identity) !== participant ||
+                    topic === MEDIA_KEY_ROTATION_TOPIC ||
                     (kind !== sdk.DataPacket_Kind.RELIABLE && kind !== sdk.DataPacket_Kind.LOSSY))
                     return;
                 listener({ payload, sender: packetHandle(participant), peerId: peerIdFor(participant, participant.identity), topic, reliable: kind === sdk.DataPacket_Kind.RELIABLE });

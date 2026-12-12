@@ -2,6 +2,7 @@ import type { BrowserAuthConfig } from "../auth/token-provider.ts";
 import { type ConsentAction, type ConsentDigestInput, type ConsentRequestResource, type ConsentRtcConnectionCreateInput, type CreateConsentRequest, type DecideConsentRequest } from "../generated/consent-confirmation.ts";
 import type { ConsentClientContext, ConsentClientOptions, ConsentMutationContext } from "../generated/consent-client.ts";
 import { type ContractProtocolOptions } from "./contract-protocol.ts";
+import type { SdkRegion } from "./region.ts";
 export type Protocol2RtcConnectionCreateInput = ConsentRtcConnectionCreateInput & {
     microphone_source_id?: string;
 };
@@ -28,8 +29,12 @@ export type ProtocolConsentRequestResource = Omit<ConsentRequestResource, "prese
 export type ProtocolConsentRequestResponse = {
     data: ProtocolConsentRequestResource;
 };
-export type ProtocolConsentClientContext = ConsentClientContext & ContractProtocolOptions;
-export type ProtocolConsentMutationContext = ConsentMutationContext & ContractProtocolOptions;
+export type ProtocolConsentClientContext = ConsentClientContext & ContractProtocolOptions & {
+    region?: SdkRegion | undefined;
+};
+export type ProtocolConsentMutationContext = ConsentMutationContext & ContractProtocolOptions & {
+    region?: SdkRegion | undefined;
+};
 /**
  * Normalizes a Consent action under an optional contract protocol declaration.
  * Omitting options defaults to contract protocol 5 (SPEC_SHA256); explicit protocol 1

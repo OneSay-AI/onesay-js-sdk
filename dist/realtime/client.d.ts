@@ -1,4 +1,6 @@
 import { type AudioFrameInput } from "../audio/audio-signal-backlog.ts";
+import { type SdkRegion } from "../control/region.ts";
+import { type SdkEnvironment } from "../generated/sdk-contract.ts";
 import type { RealtimeConnectPlan } from "./connect-plan.ts";
 import { type RealtimeEvent } from "./event-envelope.ts";
 export type { RealtimeEvent } from "./event-envelope.ts";
@@ -41,6 +43,8 @@ export interface RealtimeClientOptions {
     maxQueuedEventBytes?: number;
     maxBufferedAudioBytes?: number;
     connectTimeoutMs?: number;
+    environment?: SdkEnvironment | undefined;
+    region?: SdkRegion | undefined;
     allowedRealtimeOrigins?: readonly string[];
     allowInsecureLoopback?: boolean;
     onTranscript?: (projection: TranscriptProjection) => void;

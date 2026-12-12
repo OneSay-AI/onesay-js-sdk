@@ -17,6 +17,10 @@ same checks to every client, including clients that bypass this SDK. The SDK
 keeps native objects private only to keep its public contract stable. Never
 embed platform or provider secrets in an application.
 
+## Region selection (optional)
+
+Omitting `environment` targets Production, and omitting `region` uses that environment's `defaultRegion` from `SDK_REGIONS`. Pass `region` (`"primary"` default, or `"cell2"` for `https://api.onesay.cloud/v1` and `wss://realtime.onesay.cloud/v1`) to `new OneSayClient(...)`, `new BrowserControlClient(...)`, `new ServerControlClient(...)`, `buildBrowserControlRequest(...)`, `buildServerControlRequest(...)`, `buildDeviceAccessTokenExchangeRequest(...)`, `buildDeviceProvisioningExchangeRequest(...)`, `buildRealtimeConnectPlan(environment, ticket, region)`, `new RealtimeClient({ environment, region })`, or `createOneSayTokenSource(...)` (authenticated mode). Unknown, empty, or cross-environment `region` values — and combining `region` with an explicit `baseUrl` or `allowedRealtimeOrigins` — fail closed with `message_invalid`. RTC media connections continue to use the `server_url` returned by the selected region's admission response.
+
 ## RTC connections
 
 Create a client with `new OneSayClient({ environment, tokenProvider })` and use
@@ -41,6 +45,33 @@ const session = await client.rtc.connect({
   signal,
   timeoutMs: 15000,
 });
+```
+
+### Deciding before the join
+
+`rtc.connect` is two stages, as LiveKit's own clients are: the connection's
+admission (the token) and the join (`Room.connect`). `rtc.prepare` takes the same
+options and stops after the admission. It returns the admitted `connection`,
+the covered `microphonePublicationId` and the join token's `grants`
+(`autoSubscribe`, `canPublishMicrophone`, `canPublishData`: the values the
+session's `capabilities` will report), never connection material. Decide
+what belongs before the join, for example an Agent on that publication, then
+call `join()` once; it returns the session `rtc.connect` would have. `discard()`
+drops an admission you will not join (no request is sent; the connection stays
+revocable with `rtc.revoke`). While the admission waits for `join()` the
+`timeoutMs` deadline pauses and `signal` still cancels it. The join token's own
+lifetime bounds the join, and LiveKit judges it. `rtc.prepare` is OneSay's
+admission (Consent and the join token); it is not LiveKit's
+`Room.prepareConnection`, which only warms the network connection to the server
+and admits nothing. This release does not call `Room.prepareConnection` during
+the wait.
+
+```ts
+const prepared = await client.rtc.prepare({ roomId, appSessionId, microphoneSourceId, idempotencyKey });
+await client.rtc.agents.create({ roomId, appSessionId, mode: "realtime",
+  publicationIds: [prepared.microphonePublicationId], idempotencyKey: agentKey });
+const session = await prepared.join();
+const microphone = await session.audio.publishLocalMicrophone();
 ```
 
 ### Contract protocol declaration and microphone at connect (optional)
@@ -231,11 +262,14 @@ with no extra server requests after join:
 ## Explicit RTC Agents
 
 Use `client.rtc.agents.create({ roomId, appSessionId, mode, publicationIds,
-maxDurationSeconds, idempotencyKey })` with an explicit input set. The optional
+idempotencyKey })` with an explicit input set. A call has no length: it ends
+when someone hangs up or its money runs out. `maxDurationSeconds` is optional,
+ends nothing and is best left out. The optional
 `resultProfile: "rtc.transcription.v1"` requests transcript results as metadata
 only; omitting it disables durable results. The server checks current Grant,
 Consent, Source, model and budget authority on every operation; a local flag
-grants nothing.
+grants nothing. Create a call's Agent before the join (see "Deciding before the
+join"), so nothing waits on Control once the call runs.
 
 Query with `agents.get(roomId, agentExecutionId)` and request a stop with
 `agents.stop(roomId, agentExecutionId, { idempotencyKey })`. Use distinct keys

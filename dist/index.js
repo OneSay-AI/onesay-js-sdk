@@ -1,5 +1,6 @@
 export * from "./generated/spec-meta.js";
 export * from "./generated/sdk-contract.js";
+export * from "./generated/sdk-regions.js";
 export * from "./generated/authority-revision.js";
 export * from "./generated/application-session.js";
 export * from "./generated/consent-confirmation.js";
@@ -11,6 +12,7 @@ export * from "./audio/streaming-pcm16.js";
 export * from "./audio/audio-signal-backlog.js";
 export * from "./control/contract-protocol.js";
 export * from "./control/consent-protocol.js";
+export * from "./control/region.js";
 export * from "./control/request-plan.js";
 export * from "./control/client.js";
 export * from "./onesay-client.js";

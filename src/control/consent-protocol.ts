@@ -25,6 +25,7 @@ import {
   type ContractProtocolDeclaration,
   type ContractProtocolOptions,
 } from "./contract-protocol.ts";
+import type { SdkRegion } from "./region.ts";
 import { buildBrowserControlRequest, type ControlRequestInput } from "./request-plan.ts";
 import { isPlainObject, parseStrictWireJSON } from "./strict-json.ts";
 
@@ -58,8 +59,8 @@ export type ProtocolConsentRequestResponse = {
   data: ProtocolConsentRequestResource;
 };
 
-export type ProtocolConsentClientContext = ConsentClientContext & ContractProtocolOptions;
-export type ProtocolConsentMutationContext = ConsentMutationContext & ContractProtocolOptions;
+export type ProtocolConsentClientContext = ConsentClientContext & ContractProtocolOptions & { region?: SdkRegion | undefined };
+export type ProtocolConsentMutationContext = ConsentMutationContext & ContractProtocolOptions & { region?: SdkRegion | undefined };
 
 /** Defining protocol identity of the released Consent Actions (current SDK contract protocol). */
 const CONSENT_DEFINING_REGISTRY_DIGEST = SPEC_SHA256;
@@ -127,9 +128,21 @@ function extractRtcMicrophoneSource(action: unknown): {
   };
 }
 
-function requireProtocol2(declaration: ContractProtocolDeclaration | null, feature: string): void {
-  if (declaration !== null && declaration.protocol < 2) {
-    invalid(`${feature} requires contractProtocol 2 or later.`);
+/**
+ * The contract protocol that defines each rtc.connection.create Consent member, refused below it under an explicit declaration:
+ * microphone_source_id 2, agent 3. Control defines the agent member in protocol 3 and refuses it below that with
+ * capability_registry_mismatch, so a protocol 2 declaration that names agent is refused here first. No declaration is protocol 5.
+ */
+function requireRtcConnectionProtocol(
+  declaration: ContractProtocolDeclaration | null,
+  extracted: { hasMicrophoneSource: boolean; hasAgent: boolean },
+  subject = "Consent rtc.connection.create",
+  type = "sdk.consent_invalid",
+): void {
+  if (declaration === null) return;
+  if (extracted.hasAgent && declaration.protocol < 3) invalid(`${subject} agent requires contractProtocol 3 or later.`, type);
+  if (extracted.hasMicrophoneSource && declaration.protocol < 2) {
+    invalid(`${subject} microphone_source_id requires contractProtocol 2 or later.`, type);
   }
 }
 
@@ -145,10 +158,7 @@ export async function normalizeProtocolConsentAction(
   const declaration = resolveContractProtocolDeclaration(options);
   const extracted = extractRtcMicrophoneSource(action);
   if (extracted.hasMicrophoneSource || extracted.hasAgent) {
-    requireProtocol2(
-      declaration,
-      extracted.hasAgent ? "Consent rtc.connection.create agent" : "Consent rtc.connection.create microphone_source_id",
-    );
+    requireRtcConnectionProtocol(declaration, extracted);
   }
   try {
     return await normalizeConsentAction(action as ConsentAction);
@@ -177,10 +187,7 @@ export async function prepareProtocolConsentRequest(
   }
   const extracted = extractRtcMicrophoneSource(request.action);
   if (extracted.hasMicrophoneSource || extracted.hasAgent) {
-    requireProtocol2(
-      declaration,
-      extracted.hasAgent ? "Consent rtc.connection.create agent" : "Consent rtc.connection.create microphone_source_id",
-    );
+    requireRtcConnectionProtocol(declaration, extracted);
     if (extracted.hasAgent && !isAllowedAgentConsentActor(request.actor_principal_id, request.delegation_id)) {
       invalid("Consent rtc.connection.create agent is only supported for direct user requests.");
     }
@@ -210,10 +217,7 @@ export async function protocolConsentActionDigest(
   }
   const extracted = extractRtcMicrophoneSource(input.action);
   if (extracted.hasMicrophoneSource || extracted.hasAgent) {
-    requireProtocol2(
-      declaration,
-      extracted.hasAgent ? "Consent rtc.connection.create agent" : "Consent rtc.connection.create microphone_source_id",
-    );
+    requireRtcConnectionProtocol(declaration, extracted);
     if (extracted.hasAgent && !isAllowedAgentConsentActor(input.actor_principal_id, input.delegation_id)) {
       invalid("Consent rtc.connection.create agent is only supported for direct user requests.");
     }
@@ -260,9 +264,7 @@ export async function parseProtocolConsentRequestResponseJSON(
   } catch {
     invalid("Consent response presentation action is invalid.", "sdk.response_invalid");
   }
-  if (declaration !== null && declaration.protocol < 2 && (extracted.hasMicrophoneSource || extracted.hasAgent)) {
-    invalid("Consent response microphone_source_id or agent requires contractProtocol 2 or later.", "sdk.response_invalid");
-  }
+  requireRtcConnectionProtocol(declaration, extracted, "Consent response", "sdk.response_invalid");
   if (extracted.hasAgent && !isAllowedAgentConsentActor(data.actor_principal_id, data.delegation_id)) {
     invalid("Consent response agent actor or delegation is invalid.", "sdk.response_invalid");
   }
@@ -374,7 +376,13 @@ export async function createProtocolConsentRequest(
   const protocolOptions = declaration === null ? undefined : { contractProtocol: declaration.protocol };
   const validatedBody = await prepareProtocolConsentRequest(body, protocolOptions);
   return executeProtocolConsentClient(
-    { operationId: "createConsentRequest", environment: context.environment, idempotencyKey: context.idempotencyKey, body: validatedBody },
+    {
+      operationId: "createConsentRequest",
+      environment: context.environment,
+      ...(context.region === undefined ? {} : { region: context.region }),
+      idempotencyKey: context.idempotencyKey,
+      body: validatedBody,
+    },
     declaration,
     auth,
     options,
@@ -390,7 +398,12 @@ export async function getProtocolConsentRequest(
 ): Promise<ProtocolConsentRequestResponse> {
   const declaration = resolveContractProtocolDeclaration(context);
   return executeProtocolConsentClient(
-    { operationId: "getConsentRequest", environment: context.environment, path: consentRequestPath(id) },
+    {
+      operationId: "getConsentRequest",
+      environment: context.environment,
+      ...(context.region === undefined ? {} : { region: context.region }),
+      path: consentRequestPath(id),
+    },
     declaration,
     auth,
     options,
@@ -416,6 +429,7 @@ export async function decideProtocolConsentRequest(
     {
       operationId: "decideConsentRequest",
       environment: context.environment,
+      ...(context.region === undefined ? {} : { region: context.region }),
       path: consentRequestPath(id),
       idempotencyKey: context.idempotencyKey,
       body: validatedBody,

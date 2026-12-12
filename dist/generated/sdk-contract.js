@@ -179,7 +179,7 @@ export const REALTIME_CLIENT_MESSAGE_NAMES = [
     "ping"
 ];
 export const SDK_PACKAGE_NAME = "@onesay/sdk";
-export const SDK_PACKAGE_VERSION = "0.3.1";
+export const SDK_PACKAGE_VERSION = "0.4.0";
 export const SDK_PACKAGE_LICENSE = "Apache-2.0";
 export const SDK_ENVIRONMENTS = {
     "production": {
@@ -335,6 +335,16 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "POST",
         "pagination": "none",
         "path": "/devices/{device_id}/standing-delegations/{delegation_id}/revoke",
+    },
+    "startDeviceAgentCall": {
+        "auth_required": true,
+        "grants": [
+            "livekit.room_join"
+        ],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/devices/{device_id}/agent-calls",
     },
     "createSource": {
         "auth_required": true,
@@ -748,6 +758,22 @@ export const SDK_PUBLIC_API_OPERATIONS = {
         "method": "POST",
         "pagination": "none",
         "path": "/agent-calls/join",
+    },
+    "getVoiceWidgetPublicConfig": {
+        "auth_required": false,
+        "grants": [],
+        "idempotency": "not-applicable",
+        "method": "GET",
+        "pagination": "none",
+        "path": "/voice-widgets/{voice_widget_id}/public-config",
+    },
+    "createVoiceWidgetCall": {
+        "auth_required": false,
+        "grants": [],
+        "idempotency": "required",
+        "method": "POST",
+        "pagination": "none",
+        "path": "/voice-widgets/{voice_widget_id}/calls",
     },
     "createAgentDefinition": {
         "auth_required": true,

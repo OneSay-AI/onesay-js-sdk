@@ -28,6 +28,7 @@ const MAX_CONCURRENT_RPCS = 16;
 const MIN_RPC_TIMEOUT_MS = 8_000;
 const MAX_RPC_TIMEOUT_MS = 60_000;
 const DEFAULT_RPC_TIMEOUT_MS = 15_000;
+const RESERVED_MEDIA_KEY_ROTATION_TOPIC = "onesay.e2ee.rotate";
 
 const encoder = new TextEncoder();
 const textBytes = (value: string) => encoder.encode(value).byteLength;
@@ -141,7 +142,7 @@ export function createStockSessionData(context: {
       throw invalid("Invalid RTC stream options.");
     }
     const input = options as RTCStockByteStreamOptions & { totalBytes?: number };
-    if (!printableText(input.topic, 64)) throw invalid("Invalid RTC stream topic.");
+    if (!printableText(input.topic, 64) || input.topic === RESERVED_MEDIA_KEY_ROTATION_TOPIC) throw invalid("Invalid RTC stream topic.");
     const identities = resolveTargetIdentities(room, input.peers);
     if (input.totalBytes !== undefined && (!Number.isSafeInteger(input.totalBytes) || input.totalBytes < 0 || input.totalBytes > MAX_STREAM_BYTES)) {
       throw invalid("Invalid RTC stream total size.");
@@ -225,7 +226,7 @@ export function createStockSessionData(context: {
   const registerStream = <T extends string | Uint8Array>(topic: string, listener: (stream: RTCStockReceivedStream<T>) => void, text: boolean) => {
     if (disposed || context.closed()) throw invalid("RTC connection is closed.");
     const key = `${text ? "text" : "bytes"}:${topic}`;
-    if (!printableText(topic, 64) || typeof listener !== "function" || streamHandlers.has(key) || streamHandlers.size >= 64) {
+    if (!printableText(topic, 64) || topic === RESERVED_MEDIA_KEY_ROTATION_TOPIC || typeof listener !== "function" || streamHandlers.has(key) || streamHandlers.size >= 64) {
       throw invalid("RTC stream handler requires a unique valid topic.");
     }
     const readers = new Set<StreamLease>();
@@ -387,7 +388,7 @@ export function createStockSessionData(context: {
   const onRuntimePacket = (packet: RuntimePacket) => {
     if (disposed || context.closed() || !packet.peerId || !(packet.payload instanceof Uint8Array)) return;
     const topic = typeof packet.topic === "string" ? packet.topic : "";
-    if (topic.length > 64) return;
+    if (topic.length > 64 || topic === RESERVED_MEDIA_KEY_ROTATION_TOPIC) return;
     const limit = packet.reliable ? MAX_RELIABLE_PACKET_BYTES : MAX_LOSSY_PACKET_BYTES;
     if (packet.payload.byteLength > limit) return;
     const peer = packet.peerId;
@@ -410,6 +411,7 @@ export function createStockSessionData(context: {
         if (!options || typeof options !== "object" || Array.isArray(options) ||
             Object.keys(options).some(key => !sendKeys.has(key)) ||
             !(options.payload instanceof Uint8Array) || !printableText(options.topic, 64) ||
+            options.topic === RESERVED_MEDIA_KEY_ROTATION_TOPIC ||
             (options.reliable !== undefined && typeof options.reliable !== "boolean")) {
           throw invalid("Invalid packet send options.");
         }

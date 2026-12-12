@@ -3,7 +3,10 @@ import type { RTCMutationOptions, RTCOperationOptions } from "./client.ts";
 export type RTCCreateAgentOptions = Omit<RTCMutationOptions, "delegationId"> & {
   roomId: string; appSessionId: string; mode: "pipeline" | "realtime";
   /** An explicit input set, never an implicit whole-room subscription. */
-  publicationIds: readonly string[]; maxDurationSeconds: number;
+  publicationIds: readonly string[];
+  /** Optional, and it ends no call: a call ends only when someone hangs up or its money runs out. Omit it; when given it is sent as
+   * before (a whole number of seconds) and the server ignores it. */
+  maxDurationSeconds?: number;
   /** Explicit pipeline-only, metadata-only RTC transcript results. Omit to disable. */
   resultProfile?: "rtc.transcription.v1";
 };

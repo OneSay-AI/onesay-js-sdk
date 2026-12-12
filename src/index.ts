@@ -1,5 +1,6 @@
 export * from "./generated/spec-meta.ts";
 export * from "./generated/sdk-contract.ts";
+export * from "./generated/sdk-regions.ts";
 export * from "./generated/authority-revision.ts";
 export * from "./generated/application-session.ts";
 export * from "./generated/consent-confirmation.ts";
@@ -11,11 +12,12 @@ export * from "./audio/streaming-pcm16.ts";
 export * from "./audio/audio-signal-backlog.ts";
 export * from "./control/contract-protocol.ts";
 export * from "./control/consent-protocol.ts";
+export * from "./control/region.ts";
 export * from "./control/request-plan.ts";
 export * from "./control/client.ts";
 export * from "./onesay-client.ts";
 export * from "./task/client.ts";
-export type { RTCClient, RTCSession, RTCConnection, RTCSessionState, RTCConnectOptions, RTCMutationOptions, RTCOperationOptions } from "./rtc/client.ts";
+export type { RTCClient, RTCSession, RTCConnection, RTCSessionState, RTCConnectOptions, RTCMutationOptions, RTCOperationOptions, RTCPreparedConnection } from "./rtc/client.ts";
 export type { RTCConnectionQuality } from "./rtc/quality.ts";
 export type { RTCRoomPresence, RTCParticipantLeftReason } from "./rtc/presence.ts";
 export type { RTCPublication, RTCAudioSession, RTCLocalMicrophone, RTCMicrophoneOptions } from "./rtc/publication-types.ts";
@@ -40,6 +42,7 @@ export type {
   OneSayAuthenticatedTokenSourceOptions,
   OneSayDeviceTokenSourceOptions,
   OneSayGuestTokenSourceOptions,
+  OneSayRTCConnectionAgentOptions,
   OneSayTokenSource,
   OneSayTokenSourceAdmission,
   OneSayTokenSourceFetchOptions,

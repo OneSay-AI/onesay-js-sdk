@@ -2,6 +2,31 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.4.0（预览版）
+
+### 新增
+
+- **可选生产环境区域选择（`SDK_REGIONS`）**。新增导出`SDK_REGIONS`、`SdkRegion`、`SdkRegionFor`、`SdkRegionEndpoints`、`isDeclaredSdkRegion`、`isKnownSdkRegion`、`resolveSdkRegion`、`resolveSdkRegionEndpoints`与`defaultAllowedRealtimeOrigins`。可在`OneSayClient`、`BrowserControlClient`、`ServerControlClient`、`TaskClient`、`RealtimeClient`、`buildRealtimeConnectPlan`、中枢请求计划、设备交换、同意辅助函数以及已登录用户模式`createOneSayTokenSource`中传入`region: "primary"`（默认，`https://api.onesay.com/v1`与`wss://realtime.onesay.com/v1`）或`region: "cell2"`（`https://api.onesay.cloud/v1`与`wss://realtime.onesay.cloud/v1`）；无效区域或`region`与`environment: "custom"`、显式URL冲突的组合会以`message_invalid`失败关闭。
+- **可选接口协议7与协议8标识**。新增`CONTRACT_PROTOCOL_IDENTITIES[7]`（`24a36dbdc049996010ac0bfe5a209967d9f23dc7f7915a7f979363eb9f1fedd5`）与`CONTRACT_PROTOCOL_IDENTITIES[8]`（`4f49b0e27f0fd7c3e158ea8b64a6b3225de862aed4745483342ffbc789b60227`），将`getRTCMediaKeys`加入`CONTRACT_PROTOCOL_DECLARATION_OPERATIONS`，并在`GRANTS`与`ERROR_CODES`中补充已发布的Agent预设条目（`agent.profile.read`、`agent.profile.update`、`agent_profile_version_stale`、`agent_profile_invalid`、`agent_profile_binding_requires_republish`）。接口协议5（`SPEC_SHA256`）仍为默认协议以保持向后兼容。
+- **加入前RTC准备拆分（`client.rtc.prepare()`）**。导出`RTCPreparedConnection`与`client.rtc.prepare()`，支持调用方先完成服务端准入与连接材料准备，再通过`join()`入会（或调用`discard()`干净取消）。
+- **已登录用户模式的Token源新增`agent`选项**。`createOneSayTokenSource({ mode: "authenticated", ... })`可传入`agent: { mode: "realtime" }`，请OneSay在建立连接的同时启动房间的实时Agent，与Android、C++和Flutter的Token源一致。它需要同时提供`microphoneSourceId`，并且只能由用户本人直接发起：带有`delegationId`或形状不符时，会在发出任何网络请求之前被拒绝。同时导出类型`OneSayRTCConnectionAgentOptions`。
+- **随入会下发的E2EE密钥与服务端可靠推送轮换**。E2EE会话现于入会时直接获取初始密钥，并通过LiveKit `DataReceived`（`onesay.e2ee.rotate`）接收服务端可靠推送的密钥轮换，遵循先接收端后发送端安装顺序、合并连续轮换并提供有上限的自愈退避，同时移除原有的15秒媒体密钥轮询循环与客户端本地时钟过期拦截。
+
+### 变更
+
+- **设备模式默认使用Agent预设`call`**。省略`agentProfile`时，`createOneSayTokenSource({ mode: "device" })`现在发送`call`，即所在环境的实时AI Agent，也是OneSay提供的唯一Agent预设。之前的默认值`voice.realtime.v1`不是Agent预设，所以这类通话不会有Agent加入。对于其他预设，服务会在创建任何内容之前拒绝，返回404 `resource_not_found`（`details.resource`为`agent_profile`）。
+- **`client.rtc.agents.create()`不再要求传入`maxDurationSeconds`**。通话由挂断、显式停止或余额耗尽结束，不再强制客户端设置时长上限。
+- **移除客户端本地时钟过期拒绝**。`client.ts`入会流程不再依据本地`Date.now()`拒绝连接材料（由LiveKit与OneSay服务端判断过期）；用户同意快照状态迁移校验将`observedAt`改为可选，省略时不做本地时钟过期拒绝。
+- **运行环境要求不变**。`livekit-client`仍为2.22.3，最低运行环境仍为Node.js 22.12或更高版本（`engines`）。
+
+### 已弃用
+
+- **`OneSayTokenSourceFetchOptions`中LiveKit的Agent相关字段**。`agentName`、`agentMetadata`和`deployment`仍保留声明，并标记为`@deprecated`：Agent由OneSay在入会前于服务端决定，因此`fetch()`一如既往地忽略这些字段。写入这些字段的代码仍可通过编译；如需请求房间的实时Agent，请使用已登录用户模式Token源的`agent`选项。
+
+### 已知问题
+
+- `mute()`或`unmute()`失败时，麦克风的发布会结束：请重新发布。
+
 ## 0.3.1（预览版）
 
 ### 新增

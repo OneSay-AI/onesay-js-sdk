@@ -1,4 +1,6 @@
 import { AudioSignalBacklog } from "../audio/audio-signal-backlog.js";
+import { defaultAllowedRealtimeOrigins, resolveSdkRegionEndpoints } from "../control/region.js";
+import { resolveSdkEnvironment } from "../control/request-plan.js";
 import { OneSayError } from "../errors/onesay-error.js";
 import { SDK_ENVIRONMENTS } from "../generated/sdk-contract.js";
 import { isRealtimeServerEnvelope, isRealtimeClientEnvelope } from "./event-envelope.js";
@@ -113,7 +115,27 @@ export class RealtimeClient {
         this.connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
         if (!Number.isSafeInteger(this.connectTimeoutMs) || this.connectTimeoutMs < 1)
             throw new OneSayError("message_invalid", "connectTimeoutMs must be a positive safe integer.", { retryable: false });
-        this.allowedRealtimeOrigins = new Set(options.allowedRealtimeOrigins ?? Object.values(SDK_ENVIRONMENTS).map((environment) => new URL(environment.realtime).origin));
+        const { environment, region, allowedRealtimeOrigins } = options;
+        if ((environment !== undefined || region !== undefined) && allowedRealtimeOrigins !== undefined) {
+            throw new OneSayError("message_invalid", "Cannot combine environment or region with allowedRealtimeOrigins.", { retryable: false });
+        }
+        let resolvedAllowedOrigins;
+        if (allowedRealtimeOrigins !== undefined) {
+            resolvedAllowedOrigins = allowedRealtimeOrigins;
+        }
+        else if (region !== undefined) {
+            resolvedAllowedOrigins = [new URL(resolveSdkRegionEndpoints(resolveSdkEnvironment(environment), region).realtime).origin];
+        }
+        else if (environment !== undefined) {
+            if (typeof environment !== "string" || !Object.hasOwn(SDK_ENVIRONMENTS, environment)) {
+                throw new OneSayError("message_invalid", "Unknown OneSay environment.", { retryable: false });
+            }
+            resolvedAllowedOrigins = [new URL(SDK_ENVIRONMENTS[environment].realtime).origin];
+        }
+        else {
+            resolvedAllowedOrigins = defaultAllowedRealtimeOrigins(Object.values(SDK_ENVIRONMENTS));
+        }
+        this.allowedRealtimeOrigins = new Set(resolvedAllowedOrigins);
         this.allowInsecureLoopback = options.allowInsecureLoopback ?? false;
         this.backlog = new AudioSignalBacklog(options.maxBufferedAudioBytes);
         this.onTranscript = options.onTranscript;

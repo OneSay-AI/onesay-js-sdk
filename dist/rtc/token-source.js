@@ -1,7 +1,8 @@
 import { resolveBrowserToken } from "../auth/token-provider.js";
 import { BrowserControlClient, executeControlRequest, ServerControlClient } from "../control/client.js";
 import { CONTRACT_PROTOCOL_HEADER, CONTRACT_PROTOCOL_IDENTITIES } from "../control/contract-protocol.js";
-import { buildBrowserControlRequest } from "../control/request-plan.js";
+import { resolveSdkRegionEndpoints } from "../control/region.js";
+import { buildBrowserControlRequest, resolveSdkEnvironment } from "../control/request-plan.js";
 import { isPlainObject, parseStrictWireJSON } from "../control/strict-json.js";
 import { OneSayError, oneSayErrorFromEnvelope } from "../errors/onesay-error.js";
 import { DELEGATION_EXECUTION_SELECTION } from "../generated/delegation-execution.js";
@@ -15,6 +16,8 @@ const JWT_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const ROOM_ID_RE = /^room_[0-7][0-9A-HJKMNP-TV-Z]{25}(?![\s\S])/;
 const CTRL_RE = /[\u0000-\u001f\u007f]/;
 const PROFILE_RE = /^[a-z][a-z0-9._-]{0,63}$/;
+// The Device mode's default Agent profile: call, the Environment's realtime Agent (the one profile OneSay offers).
+const DEFAULT_DEVICE_AGENT_PROFILE = "call";
 const CONSENT_STATES = new Set(["denied", "granted", "withdrawn"]);
 const LEGACY_PROTOCOL_DIGESTS = new Set(Object.entries(CONTRACT_PROTOCOL_IDENTITIES)
     .filter(([v]) => Number(v) <= 5)
@@ -135,10 +138,13 @@ function extractBrowserControlInternals(value) {
     }
     const opts = (rec.options && typeof rec.options === "object" ? rec.options : {});
     const decl = rec.declaration && typeof rec.declaration === "object" ? rec.declaration : null;
+    if (rec.region !== undefined && typeof rec.region !== "string")
+        return null;
     return {
         auth: auth,
         fetch: typeof opts.fetch === "function" ? opts.fetch : undefined,
         signal: opts.signal instanceof AbortSignal ? opts.signal : undefined,
+        region: rec.region,
         declaration: decl,
     };
 }
@@ -244,6 +250,9 @@ export function createOneSayTokenSource(options) {
     let cleared = false;
     const isCleared = () => cleared;
     if (options.mode === "guest") {
+        if ("region" in options && options.region !== undefined) {
+            throw badInput("Guest TokenSource does not accept region; supply baseUrl.");
+        }
         if (options.protocolDigest !== undefined && (typeof options.protocolDigest !== "string" || !DIGEST_RE.test(options.protocolDigest))) {
             throw badInput("Invalid protocolDigest.");
         }
@@ -344,19 +353,52 @@ export function createOneSayTokenSource(options) {
             throw badInput("Invalid protocolDigest.");
         }
         const protocolDigest = options.protocolDigest;
-        requireID("room", options.roomId);
-        requireID("appsess", options.appSessionId);
-        if (options.microphoneSourceId !== undefined)
-            requireID("src", options.microphoneSourceId);
-        if (options.delegationId !== undefined)
-            requireID("dlg", options.delegationId);
-        if (options.mediaEncryption !== undefined && options.mediaEncryption !== "e2ee")
+        // Each member is read from the caller's options once, here, then checked, and every request uses these copies, so a later change
+        // to the caller's object never reaches a request that was checked differently.
+        const { roomId, appSessionId, microphoneSourceId, delegationId, mediaEncryption, environment, region, baseUrl, idempotencyKey: initialIdempotencyKey } = options;
+        const agentOption = options.agent;
+        requireID("room", roomId);
+        requireID("appsess", appSessionId);
+        if (microphoneSourceId !== undefined)
+            requireID("src", microphoneSourceId);
+        if (delegationId !== undefined)
+            requireID("dlg", delegationId);
+        if (mediaEncryption !== undefined && mediaEncryption !== "e2ee")
             throw badInput("mediaEncryption must be e2ee.");
+        // createRTCConnection's agent member (public.yaml RtcConnectionCreateInput): the closed object { mode: "realtime" }, sent only with
+        // microphone_source_id (the schema's if/then) and only on a direct user request, because the agent Consent's actor is the user
+        // with no Delegation (consent-protocol.ts isAllowedAgentConsentActor). Each refusal happens here, before any network call.
+        let agent = null;
+        if (agentOption !== undefined) {
+            if (!isPlainObject(agentOption) || Object.keys(agentOption).length !== 1 || agentOption.mode !== "realtime")
+                throw badInput('agent must be { mode: "realtime" }.');
+            if (microphoneSourceId === undefined)
+                throw badInput("agent requires microphoneSourceId.");
+            if (delegationId !== undefined)
+                throw badInput("agent is only supported for direct user requests, never with delegationId.");
+            agent = Object.freeze({ mode: "realtime" });
+        }
         const controlInternals = options.control === undefined ? null : extractBrowserControlInternals(options.control);
         if (options.control !== undefined && !controlInternals)
             throw badInput("control must be a BrowserControlClient.");
-        const explicitApiBase = options.baseUrl !== undefined ? normalizeUrl(options.baseUrl, "https:", "http:", "API baseUrl", badInput) : null;
-        if (!controlInternals && !explicitApiBase)
+        const explicitApiBase = baseUrl !== undefined ? normalizeUrl(baseUrl, "https:", "http:", "API baseUrl", badInput) : null;
+        if ((region !== undefined || controlInternals?.region !== undefined) && explicitApiBase !== null) {
+            throw badInput("Cannot combine region with an explicit baseUrl.");
+        }
+        if (region !== undefined && controlInternals?.region !== undefined && region !== controlInternals.region) {
+            throw badInput("TokenSource region conflicts with control client region.");
+        }
+        const effectiveRegion = region ?? controlInternals?.region;
+        let regionApiBase = null;
+        if (effectiveRegion !== undefined) {
+            try {
+                regionApiBase = resolveSdkRegionEndpoints(resolveSdkEnvironment(environment), effectiveRegion).controlApi;
+            }
+            catch (error) {
+                throw badInput(error instanceof OneSayError ? error.message : "Unknown OneSay region for the selected environment.");
+            }
+        }
+        if (!controlInternals && !explicitApiBase && !regionApiBase)
             throw badInput("Invalid API baseUrl.");
         const provider = controlInternals ? null : options.tokenProvider ?? (options.token !== undefined ? async () => staticToken : null);
         if (!controlInternals && !provider)
@@ -367,33 +409,35 @@ export function createOneSayTokenSource(options) {
                 if (cleared)
                     throw badInput("TokenSource secrets have been cleared.");
                 let rawKey;
-                if (options.delegationId !== undefined) {
-                    rawKey = req?.idempotencyKey ?? options.idempotencyKey;
+                if (delegationId !== undefined) {
+                    rawKey = req?.idempotencyKey ?? initialIdempotencyKey;
                     if (rawKey === undefined)
                         throw badInput("A delegated RTC admission requires its original Consent-bound idempotencyKey.");
                 }
                 else if (req?.idempotencyKey !== undefined) {
                     rawKey = req.idempotencyKey;
                 }
-                else if (!usedInitialKey && options.idempotencyKey !== undefined) {
+                else if (!usedInitialKey && initialIdempotencyKey !== undefined) {
                     usedInitialKey = true;
-                    rawKey = options.idempotencyKey;
+                    rawKey = initialIdempotencyKey;
                 }
                 const body = {
-                    room_id: options.roomId, app_session_id: options.appSessionId,
-                    ...(options.mediaEncryption ? { media_encryption: options.mediaEncryption } : {}),
-                    ...(options.microphoneSourceId ? { microphone_source_id: options.microphoneSourceId } : {}),
+                    room_id: roomId, app_session_id: appSessionId,
+                    ...(mediaEncryption ? { media_encryption: mediaEncryption } : {}),
+                    ...(microphoneSourceId ? { microphone_source_id: microphoneSourceId } : {}),
+                    ...(agent ? { agent: { mode: agent.mode } } : {}),
                 };
                 const combined = combineSignals(clearController.signal, controlInternals?.signal, req?.signal);
                 try {
-                    const { status, data: d } = await withPrepRetry({ baseKey: nextKey(rawKey), maxAttempts, allowRetry: options.delegationId === undefined, expectedRoomId: options.roomId, signal: combined.signal, isCleared }, async (attemptKey) => {
+                    const { status, data: d } = await withPrepRetry({ baseKey: nextKey(rawKey), maxAttempts, allowRetry: delegationId === undefined, expectedRoomId: roomId, signal: combined.signal, isCleared }, async (attemptKey) => {
                         let url;
                         let headers;
                         if (controlInternals) {
                             const plan = await buildBrowserControlRequest({
                                 operationId: "createRTCConnection", idempotencyKey: attemptKey, body,
-                                ...(options.environment !== undefined ? { environment: options.environment } : {}),
-                                ...(options.delegationId !== undefined ? { delegationId: options.delegationId } : {}),
+                                ...(environment !== undefined ? { environment } : {}),
+                                ...(effectiveRegion !== undefined ? { region: effectiveRegion } : {}),
+                                ...(delegationId !== undefined ? { delegationId } : {}),
                                 ...(controlInternals.declaration && !protocolDigest ? { contractProtocol: controlInternals.declaration.protocol } : {}),
                             }, controlInternals.auth);
                             if (cleared)
@@ -407,18 +451,18 @@ export function createOneSayTokenSource(options) {
                                 bearer = "";
                                 throw badInput("TokenSource secrets have been cleared.");
                             }
-                            url = `${explicitApiBase}/rtc/connections`;
+                            url = `${explicitApiBase ?? regionApiBase}/rtc/connections`;
                             headers = {
                                 authorization: `Bearer ${bearer}`, "idempotency-key": attemptKey,
-                                ...(options.delegationId ? { [DELEGATION_EXECUTION_SELECTION.rest.header]: options.delegationId } : {}),
+                                ...(delegationId ? { [DELEGATION_EXECUTION_SELECTION.rest.header]: delegationId } : {}),
                                 ...(protocolDigest ? { [CONTRACT_PROTOCOL_HEADER]: protocolDigest } : {}),
                             };
                             bearer = "";
                         }
                         return postBounded({ operationId: "createRTCConnection", url, body, headers, timeoutMs, signal: combined.signal, isCleared, fetch: fetchTransport });
                     });
-                    if (d.room_id !== options.roomId ||
-                        d.app_session_id !== options.appSessionId ||
+                    if (d.room_id !== roomId ||
+                        d.app_session_id !== appSessionId ||
                         (d.state !== "prepared" && d.state !== "active") ||
                         d.revoked_at !== null) {
                         if (isPlainObject(d.connection_material))
@@ -427,12 +471,12 @@ export function createOneSayTokenSource(options) {
                     }
                     const { serverUrl, participantToken, expiresAt } = extractMaterial(d.connection_material);
                     lastAdmission = Object.freeze({
-                        mode: "authenticated", roomId: options.roomId, connectionId: optStr(d.connection_id), participantId: optStr(d.participant_id),
-                        appSessionId: options.appSessionId, agentCallLinkId: null,
+                        mode: "authenticated", roomId, connectionId: optStr(d.connection_id), participantId: optStr(d.participant_id),
+                        appSessionId, agentCallLinkId: null,
                         publicationId: isPlainObject(d.microphone_publication) ? optStr(d.microphone_publication.publication_id) : null,
                         expiresAt, consent: null, hasRejoinSecret: false,
                     });
-                    return Object.freeze({ serverUrl, participantToken, roomName: options.roomId, ...(req?.participantName ? { participantName: req.participantName } : {}) });
+                    return Object.freeze({ serverUrl, participantToken, roomName: roomId, ...(req?.participantName ? { participantName: req.participantName } : {}) });
                 }
                 finally {
                     combined.dispose();
@@ -448,9 +492,12 @@ export function createOneSayTokenSource(options) {
     if ("protocolDigest" in options) {
         throw badInput("Device TokenSource does not accept protocolDigest; a Device binds its protocol at token exchange.");
     }
+    if ("region" in options && options.region !== undefined) {
+        throw badInput("Device TokenSource does not accept region; supply baseUrl.");
+    }
     const apiBase = normalizeUrl(options.baseUrl, "https:", "http:", "API baseUrl", badInput);
     requireID("dev", options.deviceId);
-    const agentProfile = options.agentProfile ?? "voice.realtime.v1";
+    const agentProfile = options.agentProfile ?? DEFAULT_DEVICE_AGENT_PROFILE;
     if (typeof agentProfile !== "string" || !PROFILE_RE.test(agentProfile))
         throw badInput("Invalid agentProfile.");
     if (options.sourceId !== undefined)

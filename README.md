@@ -4,7 +4,7 @@
 
 Add OneSay voice to web and Node.js applications: realtime RTC sessions, guest AI Agent calls, voice tasks, and Control API clients in TypeScript.
 
-**Preview** · TypeScript · Contract Protocol 5 (opt-in 6) · [English](README.md) | [简体中文](README.zh-CN.md)
+**Preview** · TypeScript · Contract Protocol 5 (opt-in 6–8) · [English](README.md) | [简体中文](README.zh-CN.md)
 
 > APIs may change while this SDK is in preview.
 
@@ -19,20 +19,20 @@ Add OneSay voice to web and Node.js applications: realtime RTC sessions, guest A
 | AI Agents | Create, inspect, and stop AI Agents in a Room |
 | Voice tasks | Realtime WebSocket transport with typed events and errors, acknowledgements, replay backlog, and bounded reconnect |
 | Audio utilities | Send captured PCM16LE audio and convert sample buffers |
-| Control API | Token-provider and server-credential clients defaulting to Contract Protocol 5 (`SPEC_SHA256`), with opt-in Contract Protocol 6 (`CONTRACT_PROTOCOL_IDENTITIES[6]`) for Agent definitions, speech control, call-link applications, visitor content consent, and webhooks |
+| Control API | Token-provider and server-credential clients defaulting to Contract Protocol 5 (`SPEC_SHA256`), with opt-in Contract Protocols 6–8 (`CONTRACT_PROTOCOL_IDENTITIES[6]`–`[8]`) for Agent definitions, profiles, speech control, call-link applications, visitor content consent, hardware pairing, and webhooks |
 
 ## Requirements
 
 - **Node.js 22.12 or later.** Tested on Node.js 24. Voice tasks and RTC use the global `WebSocket` API.
 - **ES modules or CommonJS.** Built as an ES module and loadable via `import` or `require("@onesay/sdk")`. The quick start uses top-level `await`, which requires an ES module (`"type": "module"` in `package.json`, or `.mjs`/`.mts`); in CommonJS, place those lines inside an `async` function. TypeScript types resolve under `moduleResolution` `nodenext` (TypeScript 5.8 or later for CommonJS), `bundler`, or `node10`.
-- **OneSay account and project.** The client talks to OneSay Production: it needs no URL and no `environment` option. To target another regional node, call `setCustomEndpoints` with both `/v1` URLs and pass `environment: "custom"`.
+- **OneSay account and project.** The client targets OneSay Production (`primary` region) by default with no URL required. Pass `region: "cell2"` (from `SDK_REGIONS`) to use `https://api.onesay.cloud/v1` and `wss://realtime.onesay.cloud/v1`. To target custom `/v1` URLs instead, call `setCustomEndpoints` and pass `environment: "custom"` (without `region`).
 
 ## Installation
 
 Install directly from GitHub over HTTPS:
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.1
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.4.0
 ```
 
 Using `git+https://` avoids requiring a GitHub SSH key (npm's shorter `github:` syntax fetches over SSH).
@@ -90,7 +90,7 @@ await session.close();
 
 Key notes:
 
-- **Default environment:** Omitting `environment` targets OneSay Production automatically.
+- **Default environment and optional region:** Omitting `environment` targets OneSay Production automatically; omitting `region` selects `primary`. Pass `region: "cell2"` to connect to the `api.onesay.cloud` / `realtime.onesay.cloud` endpoints from `SDK_REGIONS`. Invalid or conflicting `region` options fail closed with `message_invalid`.
 - **Short-lived tokens only:** Browsers must never hold platform secrets or API keys. `OneSayClient` invokes `tokenProvider` on every Control API request (`apiKey` is rejected with `authentication_required`, API keys returned by `tokenProvider` fail with `token_invalid`, and expired tokens fail with `token_expired`).
 - **Consent confirmations:** Operations requiring user consent return a Consent-required error; complete confirmation and retry with the same `idempotencyKey`.
 - **Disconnect vs. revoke:** `session.close()` disconnects locally without revoking server-side admission. Call `client.rtc.revoke` to revoke a connection on the server.

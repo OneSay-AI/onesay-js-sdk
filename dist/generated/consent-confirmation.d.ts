@@ -447,8 +447,10 @@ export declare function encodeConsentJSON(name: string, value: unknown): Promise
 export declare function consentActionDigest(value: ConsentDigestInput): Promise<string>;
 /** Shared presentation/execution input normalization; no authority is conferred. */
 export declare function normalizeConsentAction(value: ConsentAction): Promise<ConsentAction>;
-/** Continuity only; on false retain the last accepted snapshot. No authority. */
-export declare function validateConsentSnapshotTransitionJSON(previousWire: string | Uint8Array | null, nextWire: string | Uint8Array, observedAt: string): Promise<boolean>;
+/** Continuity only; on false retain the last accepted snapshot. No authority.
+ * ObservedAt is a server time (a ConsentTimestamp the server gave), never this device's clock. A
+ * caller without a server time (every client today) passes none: then no time is judged, and every other check still applies. */
+export declare function validateConsentSnapshotTransitionJSON(previousWire: string | Uint8Array | null, nextWire: string | Uint8Array, observedAt?: string | null): Promise<boolean>;
 export declare function parseCreateConsentRequestJSON(wire: string | Uint8Array): Promise<CreateConsentRequest>;
 export declare function parseDecideConsentRequestJSON(wire: string | Uint8Array): Promise<DecideConsentRequest>;
 export declare function parseConsentRequestResourceJSON(wire: string | Uint8Array): Promise<ConsentRequestResource>;

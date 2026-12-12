@@ -1,5 +1,6 @@
 import type { BrowserAuthConfig } from "../auth/token-provider.ts";
 import { type ContractProtocolOptions } from "../control/contract-protocol.ts";
+import { type SdkRegion } from "../control/region.ts";
 import { type FetchTransport } from "../control/client.ts";
 import type { SdkEnvironment } from "../generated/sdk-contract.ts";
 import type { RTCAudioSession, RTCPublication } from "./publication-types.ts";
@@ -94,17 +95,43 @@ export interface RTCSession {
      * unused. To end another connection, use RTCClient.revoke. */
     close(options?: RTCMutationOptions): Promise<RTCConnection>;
 }
+/** A connection Control has admitted for this browser that has not joined the Room yet (RTCClient.prepare): LiveKit's token stage,
+ * before its Room.connect. Decide what must be decided before the join here (for example an Agent on the covered microphone
+ * publication), then join() once. The admitted material stays inside the SDK; its join token's own lifetime bounds the join, judged by
+ * LiveKit, never by this browser's clock. */
+export interface RTCPreparedConnection {
+    readonly connection: RTCConnection;
+    /** As RTCSession.microphonePublicationId: the microphone publication covered at admission, or null when none was prepared. */
+    readonly microphonePublicationId: string | null;
+    /** The join token's grants as the session's capabilities will report them (client-side views, never authority), known before the join:
+     * whether LiveKit will subscribe the session to the Room's audio and let it publish the microphone or data. */
+    readonly grants: Readonly<{
+        autoSubscribe: boolean;
+        canPublishMicrophone: boolean;
+        canPublishData: boolean;
+    }>;
+    /** Joins the Room with the admitted material (LiveKit's Room.connect) and returns the session, exactly as connect() would have. Every
+     * call returns the same join; after discard() it is refused. prepare()'s signal and timeoutMs still apply; the deadline paused while
+     * the connection waited for this call. */
+    join(): Promise<RTCSession>;
+    /** Drops the admitted material without joining: local only, no request. The server's connection stays revocable with revoke(). */
+    discard(): void;
+}
 export interface RTCClient {
     readonly agents: RTCAgents;
     connect(options: RTCConnectOptions): Promise<RTCSession>;
+    /** Admission only: createRTCConnection (with its preparation waits) and the checks of its answer, as connect() does them, without
+     * joining. connect() is prepare() then join(). */
+    prepare(options: RTCConnectOptions): Promise<RTCPreparedConnection>;
     endPublication(roomId: string, publicationId: string, options?: RTCMutationOptions): Promise<RTCPublication>;
     get(connectionId: string, options?: RTCOperationOptions): Promise<RTCConnection>;
     revoke(connectionId: string, options?: RTCMutationOptions): Promise<RTCConnection>;
 }
 export type RTCClientOptions = ContractProtocolOptions & {
-    environment?: SdkEnvironment;
+    environment?: SdkEnvironment | undefined;
+    region?: SdkRegion | undefined;
     tokenProvider: BrowserAuthConfig["tokenProvider"];
-    fetch?: FetchTransport;
+    fetch?: FetchTransport | undefined;
 };
 /** Internal composition entry: package consumers use OneSayClient.rtc. */
 export declare function createRTCClient(options: RTCClientOptions): RTCClient;

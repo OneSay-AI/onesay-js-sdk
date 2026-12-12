@@ -1,6 +1,7 @@
 import type { Room } from "livekit-client";
 import type { RTCRuntime } from "./runtime.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
+export declare const MEDIA_KEY_ROTATION_TOPIC: "onesay.e2ee.rotate";
 export declare function createNativeRoom(encryption?: NativeMediaKeys["options"]): Promise<Room>;
 export type NativeMediaKeys = Readonly<{
     options: Readonly<{

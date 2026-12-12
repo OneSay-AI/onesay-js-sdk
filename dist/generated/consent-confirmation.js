@@ -484,13 +484,17 @@ function createConsentValueRules(model, schema, validateRequirements, normalizeR
         }
         return value;
     };
-    // Both snapshots and the observation timestamp must pass strict admission.
+    // Both snapshots, and the observation timestamp when there is one, must pass strict admission.
+    // ObservedAt is a server time or null, never the caller's own clock. With null (no server time)
+    // the time comparisons are skipped; the identity, initial-state, transition, immutable-field, terminal and wording checks stay.
     const snapshotTransition = (previous, next, observedAt) => {
-        const observed = time(observedAt);
-        if (compare(time(next.created_at), observed) > 0 || next.decided_at !== null && compare(time(next.decided_at), observed) > 0)
-            return false;
-        if (next.state === "pending" && compare(observed, time(next.expires_at)) >= 0 || next.state === "expired" && compare(observed, time(next.expires_at)) < 0)
-            return false;
+        if (observedAt !== null) {
+            const observed = time(observedAt);
+            if (compare(time(next.created_at), observed) > 0 || next.decided_at !== null && compare(time(next.decided_at), observed) > 0)
+                return false;
+            if (next.state === "pending" && compare(observed, time(next.expires_at)) >= 0 || next.state === "expired" && compare(observed, time(next.expires_at)) < 0)
+                return false;
+        }
         if (previous === null)
             return model.interaction.snapshot_continuity.initial_states.includes(next.state);
         if (previous.id !== next.id || previous.state !== next.state && !model.interaction.transitions[previous.state].includes(next.state))
@@ -630,14 +634,17 @@ export async function normalizeConsentAction(value) {
     const decoded = await parseConsentJSON('ConsentAction', await encodeConsentJSON('ConsentAction', value));
     return consentValues.normalizeAction(decoded);
 }
-/** Continuity only; on false retain the last accepted snapshot. No authority. */
+/** Continuity only; on false retain the last accepted snapshot. No authority.
+ * ObservedAt is a server time (a ConsentTimestamp the server gave), never this device's clock. A
+ * caller without a server time (every client today) passes none: then no time is judged, and every other check still applies. */
 export async function validateConsentSnapshotTransitionJSON(previousWire, nextWire, observedAt) {
     try {
-        if (!consentMatches(observedAt, consentDefinitions.ConsentTimestamp))
+        const observation = observedAt ?? null;
+        if (observation !== null && !consentMatches(observation, consentDefinitions.ConsentTimestamp))
             return false;
         const next = await parseConsentJSON('ConsentRequestResource', nextWire);
         const previous = previousWire === null ? null : await parseConsentJSON('ConsentRequestResource', previousWire);
-        return consentValues.snapshotTransition(previous, next, observedAt);
+        return consentValues.snapshotTransition(previous, next, observation);
     }
     catch {
         return false;

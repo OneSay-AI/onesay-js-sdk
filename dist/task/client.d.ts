@@ -1,5 +1,6 @@
 import type { SdkEnvironment } from "../generated/sdk-contract.ts";
 import type { BrowserControlClient } from "../control/client.ts";
+import { type SdkRegion } from "../control/region.ts";
 export type TaskInput = Readonly<{
     id: string;
     kind: "signal_stream";
@@ -53,7 +54,8 @@ export interface ListTasksInput {
 export declare class TaskClient {
     private readonly control;
     private readonly environment;
-    constructor(control: BrowserControlClient, environment: SdkEnvironment);
+    private readonly region?;
+    constructor(control: BrowserControlClient, environment: SdkEnvironment, region?: SdkRegion | undefined);
     create(input: CreateTaskInput, idempotencyKey: string): Promise<TaskResponse>;
     list(input: ListTasksInput): Promise<TaskPageResponse>;
     get(taskID: string): Promise<TaskResponse>;

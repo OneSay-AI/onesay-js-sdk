@@ -106,6 +106,12 @@ export interface RTCRuntime {
     disconnect(): Promise<void>;
     /** Selected-mode only: the Room was constructed with issued-key encryption. */
     enableMediaEncryption(): Promise<void>;
+    /** Server-origin reliable rotation notice on reserved topic "onesay.e2ee.rotate" (participant === undefined, <= 512 bytes). */
+    onMediaKeyRotationNotice?(listener: (payload: Uint8Array) => void): () => void;
+    /** Upstream LiveKit E2EE encryption/decryption error signal for bounded self-healing refresh. */
+    onEncryptionError?(listener: (participantIdentity: string | undefined) => void): () => void;
+    /** Upstream LiveKit TrackSubscribed signal carrying the remote publisher's native identity (for unknown-peer self-healing). */
+    onTrackSubscribed?(listener: (publisherIdentity: string) => void): () => void;
     on(event: RuntimeEvent, listener: () => void): void;
     off(event: RuntimeEvent, listener: () => void): void;
     /** Rejects with `{ failure }`, the reason livekit-client's MediaDeviceFailure.getFailure gives (PermissionDenied, NotFound,

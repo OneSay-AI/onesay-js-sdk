@@ -13,6 +13,8 @@ export const CONTRACT_PROTOCOL_IDENTITIES = Object.freeze({
   4: "7b6208391d017afd946df1f141590365c6c8f66d178eefdda04bf5f0ea257f72",
   5: SPEC_SHA256,
   6: "a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b",
+  7: "24a36dbdc049996010ac0bfe5a209967d9f23dc7f7915a7f979363eb9f1fedd5",
+  8: "4f49b0e27f0fd7c3e158ea8b64a6b3225de862aed4745483342ffbc789b60227",
 } as const);
 
 export type ContractProtocolVersion = keyof typeof CONTRACT_PROTOCOL_IDENTITIES;
@@ -44,6 +46,7 @@ export const CONTRACT_PROTOCOL_DECLARATION_OPERATIONS: ReadonlySet<SdkPublicApiO
   "enableWebhookEndpoint",
   "getAgentDefinition",
   "getConsentRequest",
+  "getRTCMediaKeys",
   "getWebhookEndpoint",
   "grantAgentCallVisitorContentConsent",
   "grantVisitorContentConsent",

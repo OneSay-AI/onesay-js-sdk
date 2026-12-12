@@ -4,7 +4,7 @@
 
 为Web与Node.js应用接入OneSay语音能力：RTC实时会话、访客AI Agent通话、语音任务及中枢API客户端，使用TypeScript编写。
 
-**预览版** · TypeScript · 接口协议 5（可选协议 6） · [English](README.md) | [简体中文](README.zh-CN.md)
+**预览版** · TypeScript · 接口协议5（可选协议6–8） · [English](README.md) | [简体中文](README.zh-CN.md)
 
 > 预览期间API可能变化。
 
@@ -19,20 +19,20 @@
 | AI Agent | 在房间内创建、读取与停止AI Agent |
 | 语音任务 | Realtime WebSocket传输，提供带类型的事件和错误、确认、重放积压与有上限的重连 |
 | 音频工具 | 发送已采集的PCM16LE音频及采样缓冲区格式转换 |
-| 中枢API | 支持Token提供器与服务端凭据认证，默认接口协议5（`SPEC_SHA256`），支持按需声明接口协议6（`CONTRACT_PROTOCOL_IDENTITIES[6]`，涵盖Agent定义、语音控制、通话应用注册、访客内容同意与Webhook端点） |
+| 中枢API | 支持Token提供器与服务端凭据认证，默认接口协议5（`SPEC_SHA256`），支持按需声明接口协议6–8（`CONTRACT_PROTOCOL_IDENTITIES[6]`–`[8]`，涵盖Agent定义与预设、语音控制、通话应用注册、访客内容同意、硬件配对与Webhook端点） |
 
 ## 环境要求
 
 - **Node.js 22.12或更高版本。** 在Node.js 24上完成测试；语音任务与RTC使用全局`WebSocket`对象。
 - **ES模块或CommonJS。** 本包构建为ES模块，可通过`import`或`require("@onesay/sdk")`加载。下方快速入门使用了顶层`await`，需要ES模块（在`package.json`中设置`"type": "module"`或使用`.mjs`/`.mts`）；在CommonJS中请将其放入`async`函数内。TypeScript在`moduleResolution`为`nodenext`（CommonJS项目需TypeScript 5.8及以上版本）、`bundler`或`node10`时均可解析类型。
-- **OneSay账号和项目。** 客户端连接OneSay生产环境：不需要填写地址，也不需要`environment`选项。如需连接其他地域节点，请先调用`setCustomEndpoints`传入两个`/v1`地址，再传入`environment: "custom"`。
+- **OneSay账号和项目。** 客户端默认连接OneSay生产环境（`primary`区域），无需填写地址。如需使用`cell2`区域（`https://api.onesay.cloud/v1`与`wss://realtime.onesay.cloud/v1`），传入`region: "cell2"`（来自`SDK_REGIONS`）。如需连接自定义`/v1`地址，请先调用`setCustomEndpoints`，再传入`environment: "custom"`（不要同时传入`region`）。
 
 ## 安装
 
 直接通过HTTPS从GitHub安装：
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.3.1
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.4.0
 ```
 
 使用`git+https://`无需配置GitHub SSH密钥（npm简写`github:`通过SSH拉取）。
@@ -90,7 +90,7 @@ await session.close();
 
 关键说明：
 
-- **默认环境：** 省略`environment`时自动连接OneSay生产环境。
+- **默认环境与可选区域：** 省略`environment`时自动连接OneSay生产环境；省略`region`时默认使用`primary`。传入`region: "cell2"`可切换至`SDK_REGIONS`中的`api.onesay.cloud`/`realtime.onesay.cloud`端点；无效或与显式端点冲突的`region`会以`message_invalid`失败关闭。
 - **仅使用短期Token：** 浏览器切勿持有平台密钥或API密钥。每次发起中枢API请求都会调用`tokenProvider`（`OneSayClient`会拒绝`apiKey`选项并返回`authentication_required`，返回API密钥会以`token_invalid`失败，过期Token会以`token_expired`失败）。
 - **用户同意确认：** 需要用户同意的操作会返回要求用户同意的错误；完成确认后使用相同的`idempotencyKey`重试。
 - **本地断开与服务端撤销：** `session.close()`仅在本地断开连接；如需在服务端撤销连接，请调用`client.rtc.revoke`。

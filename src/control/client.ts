@@ -6,6 +6,7 @@ import {
   type ContractProtocolDeclaration,
   type ContractProtocolOptions,
 } from "./contract-protocol.ts";
+import { isDeclaredSdkRegion, type SdkRegion } from "./region.ts";
 import {
   buildBrowserControlRequest,
   buildServerControlRequest,
@@ -27,7 +28,10 @@ export interface ControlExecutionOptions {
   decodeSuccessBody?: (wire: Uint8Array, status: number) => unknown | Promise<unknown>;
 }
 
-export type ControlClientOptions = ControlExecutionOptions & ContractProtocolOptions;
+export type ControlClientOptions = ControlExecutionOptions & ContractProtocolOptions & {
+  /** Optional default region identifier applied when a request omits `region`. */
+  region?: SdkRegion | undefined;
+};
 
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -185,18 +189,27 @@ export class BrowserControlClient {
   private readonly auth: BrowserAuthConfig;
   private readonly options: ControlExecutionOptions;
   private readonly declaration: ContractProtocolDeclaration | null;
+  private readonly region: SdkRegion | undefined;
 
   constructor(auth: BrowserAuthConfig, options: ControlClientOptions = {}) {
+    if (options.region !== undefined && !isDeclaredSdkRegion(options.region)) {
+      throw new OneSayError("message_invalid", "Unknown OneSay region.", { retryable: false });
+    }
     this.auth = auth;
     this.declaration = resolveContractProtocolDeclaration(options);
+    this.region = options.region;
     this.options = options;
   }
 
   async request(input: ControlRequestInput): Promise<unknown> {
-    const merged: ControlRequestInput =
+    const withProtocol: ControlRequestInput =
       input.contractProtocol === undefined && input.registryDigest === undefined && this.declaration !== null
         ? { ...input, contractProtocol: this.declaration.protocol }
         : input;
+    const merged: ControlRequestInput =
+      withProtocol.region === undefined && this.region !== undefined
+        ? { ...withProtocol, region: this.region }
+        : withProtocol;
     return executeControlRequest(await buildBrowserControlRequest(merged, this.auth), this.options);
   }
 }
@@ -205,18 +218,27 @@ export class ServerControlClient {
   private readonly auth: ServerAuthConfig;
   private readonly options: ControlExecutionOptions;
   private readonly declaration: ContractProtocolDeclaration | null;
+  private readonly region: SdkRegion | undefined;
 
   constructor(auth: ServerAuthConfig, options: ControlClientOptions = {}) {
+    if (options.region !== undefined && !isDeclaredSdkRegion(options.region)) {
+      throw new OneSayError("message_invalid", "Unknown OneSay region.", { retryable: false });
+    }
     this.auth = auth;
     this.declaration = resolveContractProtocolDeclaration(options);
+    this.region = options.region;
     this.options = options;
   }
 
   async request(input: ControlRequestInput): Promise<unknown> {
-    const merged: ControlRequestInput =
+    const withProtocol: ControlRequestInput =
       input.contractProtocol === undefined && input.registryDigest === undefined && this.declaration !== null
         ? { ...input, contractProtocol: this.declaration.protocol }
         : input;
+    const merged: ControlRequestInput =
+      withProtocol.region === undefined && this.region !== undefined
+        ? { ...withProtocol, region: this.region }
+        : withProtocol;
     return executeControlRequest(await buildServerControlRequest(merged, this.auth), this.options);
   }
 }

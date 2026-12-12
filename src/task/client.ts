@@ -1,5 +1,6 @@
 import type { SdkEnvironment } from "../generated/sdk-contract.ts";
 import type { BrowserControlClient } from "../control/client.ts";
+import { resolveSdkRegion, type SdkRegion } from "../control/region.ts";
 import type { ControlRequestInput } from "../control/request-plan.ts";
 
 export type TaskInput =
@@ -43,26 +44,52 @@ function requireTaskID(taskID: string): string {
  * this class only assembles canonical operation requests and projects responses.
  */
 export class TaskClient {
-  constructor(private readonly control: BrowserControlClient, private readonly environment: SdkEnvironment) {}
+  constructor(
+    private readonly control: BrowserControlClient,
+    private readonly environment: SdkEnvironment,
+    private readonly region?: SdkRegion | undefined,
+  ) {
+    if (region !== undefined) resolveSdkRegion(environment, region);
+  }
 
   async create(input: CreateTaskInput, idempotencyKey: string): Promise<TaskResponse> {
-    const request: ControlRequestInput = { operationId: "createTask", environment: this.environment, body: input, idempotencyKey };
+    const request: ControlRequestInput = {
+      operationId: "createTask",
+      environment: this.environment,
+      ...(this.region === undefined ? {} : { region: this.region }),
+      body: input,
+      idempotencyKey,
+    };
     return await this.control.request(request) as TaskResponse;
   }
 
   async list(input: ListTasksInput): Promise<TaskPageResponse> {
-    const request: ControlRequestInput = { operationId: "listTasks", environment: this.environment,
-      query: { project_id: input.project_id, environment_id: input.environment_id, cursor: input.cursor, limit: input.limit } };
+    const request: ControlRequestInput = {
+      operationId: "listTasks",
+      environment: this.environment,
+      ...(this.region === undefined ? {} : { region: this.region }),
+      query: { project_id: input.project_id, environment_id: input.environment_id, cursor: input.cursor, limit: input.limit },
+    };
     return await this.control.request(request) as TaskPageResponse;
   }
 
   async get(taskID: string): Promise<TaskResponse> {
-    return await this.control.request({ operationId: "getTask", environment: this.environment,
-      path: { task_id: requireTaskID(taskID) } }) as TaskResponse;
+    return await this.control.request({
+      operationId: "getTask",
+      environment: this.environment,
+      ...(this.region === undefined ? {} : { region: this.region }),
+      path: { task_id: requireTaskID(taskID) },
+    }) as TaskResponse;
   }
 
   async cancel(taskID: string, idempotencyKey: string): Promise<TaskResponse> {
-    return await this.control.request({ operationId: "cancelTask", environment: this.environment,
-      path: { task_id: requireTaskID(taskID) }, body: {}, idempotencyKey }) as TaskResponse;
+    return await this.control.request({
+      operationId: "cancelTask",
+      environment: this.environment,
+      ...(this.region === undefined ? {} : { region: this.region }),
+      path: { task_id: requireTaskID(taskID) },
+      body: {},
+      idempotencyKey,
+    }) as TaskResponse;
   }
 }

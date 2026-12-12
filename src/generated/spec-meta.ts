@@ -82,7 +82,9 @@ export const GRANTS = [
   "agent.definition.read",
   "agent.definition.manage",
   "agent.control.say",
-  "webhook.manage"
+  "webhook.manage",
+  "agent.profile.read",
+  "agent.profile.update"
 ] as const;
 export const ERROR_CODES = [
   "authentication_required",
@@ -181,7 +183,12 @@ export const ERROR_CODES = [
   "agent_control_unsupported",
   "device_already_claimed",
   "pairing_code_invalid",
-  "pairing_session_expired"
+  "pairing_session_expired",
+  "agent_profile_version_stale",
+  "agent_profile_invalid",
+  "agent_profile_binding_requires_republish",
+  "visitor_busy",
+  "capacity_busy"
 ] as const;
 export const BINARY_AUDIO_HEADER_BYTES = 32 as const;
 export const BINARY_AUDIO_FIELD_OFFSETS = {
