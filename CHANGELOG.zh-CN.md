@@ -2,6 +2,21 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.5.0（预览版）
+
+### 新增
+
+- **新增已发布的错误码`sandbox_not_configured`**。在`ERROR_CODES`中补充`sandbox_not_configured`（HTTP 503、不可重试、`resource`），用于未配置Agent沙箱运行时的环境。默认接口协议5（`SPEC_SHA256`）及已提供服务的接口协议5–8保持不变。
+
+### 修复
+
+- **生成的用户同意辅助函数现已接收并遵循`region`**。`createConsentRequest`、`getConsentRequest`与`decideConsentRequest`现可在`ConsentClientContext`中传入可选的`region`（与`createProtocolConsentRequest`、`getProtocolConsentRequest`、`decideProtocolConsentRequest`一致），将同意请求发送至目标区域的中枢API端点，并在发出任何中枢请求前拒绝未声明或冲突的区域设置。
+- **快速入门与参考文档对齐**。`docs/QUICKSTART.md`与`docs/QUICKSTART.zh-CN.md`改为先调用`client.rtc.prepare()`再启动Agent并调用`prepared.join()`的顺序（过期后加入返回`grant_missing`），通过`session.audio.onAgentStatesChanged`跟踪Agent状态而非每2秒轮询`client.rtc.agents.get`，并从示例中移除`maxDurationSeconds`；`docs/REFERENCE.md`在启动Agent前补充对`prepared.microphonePublicationId`的严格空值检查。
+
+### 已知问题
+
+- `mute()`或`unmute()`失败时，麦克风的发布会结束：请重新发布。
+
 ## 0.4.0（预览版）
 
 ### 新增

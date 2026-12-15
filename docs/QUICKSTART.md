@@ -2,7 +2,7 @@
 
 [English](QUICKSTART.md) | [简体中文](QUICKSTART.zh-CN.md)
 
-Connect a browser to a OneSay Room, publish the microphone, start an AI Agent, and play its voice — or connect browser visitors directly with `connectGuestAgentCall`.
+Admit a browser's connection to a OneSay Room, start an AI Agent, join and publish the microphone, and play the Agent's voice — or connect browser visitors directly with `connectGuestAgentCall`.
 
 ## Prerequisites
 
@@ -21,26 +21,25 @@ const client = new OneSayClient({
 
 The client uses OneSay Production, so it needs no URL (see the [README](../README.md#quick-start)). These snippets use top-level `await` (ES module); in CommonJS (`require("@onesay/sdk")`), wrap them inside an `async` function.
 
-## 2. Join the room and publish the microphone
+## 2. Admit the connection and the microphone
 
 ```ts
-const session = await client.rtc.connect({
+const prepared = await client.rtc.prepare({
   roomId,
   appSessionId,
   microphoneSourceId: sourceId,
   idempotencyKey: connectionRequestKey,
   timeoutMs: 15000,
 });
-
-const microphone = await session.audio.publishLocalMicrophone();
 ```
 
-Passing `microphoneSourceId` admits microphone publishing during connection setup and returns the publication ID on `session.microphonePublicationId`. If `connect` returns a Consent-required error for `rtc.connection.create`, confirm it with `createProtocolConsentRequest` and `decideProtocolConsentRequest`, then retry with the same `idempotencyKey`. `publishLocalMicrophone()` captures and publishes the browser microphone directly with no extra server call.
+`client.rtc.prepare` takes the same options as `client.rtc.connect` and stops after the connection's admission, before the join. Passing `microphoneSourceId` admits microphone publishing during that admission and returns the publication ID on `prepared.microphonePublicationId`. If `prepare` returns a Consent-required error for `rtc.connection.create`, confirm it with `createProtocolConsentRequest` and `decideProtocolConsentRequest`, then retry with the same `idempotencyKey`. For a call without an Agent, `client.rtc.connect` admits and joins in one call.
 
 ## 3. Start the Agent
 
 ```ts
-if (!session.microphonePublicationId) {
+if (prepared.microphonePublicationId === null) {
+  prepared.discard(); // nothing to start the Agent on: drop the admission without joining
   throw new Error("Connection admission did not return a microphonePublicationId.");
 }
 
@@ -48,15 +47,23 @@ const agent = await client.rtc.agents.create({
   roomId,
   appSessionId,
   mode: "realtime",
-  publicationIds: [session.microphonePublicationId],
-  maxDurationSeconds: 120,
+  publicationIds: [prepared.microphonePublicationId],
   idempotencyKey: agentCreateKey,
 });
 ```
 
-OneSay verifies Grant, Consent, Source, model, and budget on every operation. If Consent is required, confirm and retry with the same `idempotencyKey`.
+OneSay verifies Grant, Consent, Source, model, and budget on every operation. If Consent is required, confirm and retry with the same `idempotencyKey`. The Agent is started before the join, so nothing waits on OneSay once the call runs.
 
-## 4. Play the Agent's voice
+## 4. Join the room and publish the microphone
+
+```ts
+const session = await prepared.join();
+const microphone = await session.audio.publishLocalMicrophone();
+```
+
+`join()` joins the Room through LiveKit and returns the session `client.rtc.connect` would have returned, with the same `session.microphonePublicationId`. Join soon after the admission: the join token's own lifetime bounds the join, and a later `join()` fails with `grant_missing` (403, not retryable); then stop the Agent and call `client.rtc.prepare` again with a new `idempotencyKey`. `publishLocalMicrophone()` captures and publishes the browser microphone directly with no extra server call.
+
+## 5. Play the Agent's voice
 
 Enable playback directly from a user gesture when required by browser autoplay policies:
 
@@ -64,9 +71,9 @@ Enable playback directly from a user gesture when required by browser autoplay p
 await session.audio.enablePlayback();
 ```
 
-LiveKit delivers the Agent's audio automatically under the join token's default subscription and the SDK plays it without a separate subscription request. Poll `client.rtc.agents.get` at most once every 2 seconds if you inspect Agent state.
+LiveKit delivers the Agent's audio automatically under the join token's default subscription and the SDK plays it without a separate subscription request. Follow the Agent with `session.audio.onAgentStatesChanged`; read it with `client.rtc.agents.get` once after the call instead of polling during it.
 
-## 5. Stop and close
+## 6. Stop and close
 
 ```ts
 await microphone.stop();

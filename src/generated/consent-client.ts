@@ -3,13 +3,16 @@
 // A token provider is transport authentication, not proof of trusted confirmation.
 import type { BrowserAuthConfig } from "../auth/token-provider.ts";
 import type { SdkEnvironment } from "./sdk-contract.ts";
+import type { SdkRegion } from "../control/region.ts";
 import { buildBrowserControlRequest, type ControlRequestInput } from "../control/request-plan.ts";
 import { executeControlRequest, type ControlExecutionOptions } from "../control/client.ts";
 import { OneSayError } from "../errors/onesay-error.ts";
 import { CONSENT_LIMITS, consentActionDigest, encodeConsentJSON, parseConsentRequestResponseJSON, type CreateConsentRequest, type DecideConsentRequest, type ConsentRequestResponse } from "./consent-confirmation.ts";
 
 export type ConsentClientOptions = Omit<ControlExecutionOptions, "decodeSuccessBody">;
-export type ConsentClientContext = { environment?: SdkEnvironment };
+// The environment is Production when absent. The region is one of that environment's regions in SDK_REGIONS, its default region when
+// absent; a region the environment does not declare is refused before any Control request is sent.
+export type ConsentClientContext = { environment?: SdkEnvironment; region?: SdkRegion | undefined };
 export type ConsentMutationContext = ConsentClientContext & { idempotencyKey: string };
 
 function consentRequestPath(id: string): Record<string, string> {
@@ -42,14 +45,14 @@ async function executeConsentClient(input: ControlRequestInput, auth: BrowserAut
 
 export async function createConsentRequest(body: CreateConsentRequest, context: ConsentMutationContext, auth: BrowserAuthConfig, options: ConsentClientOptions = {}): Promise<ConsentRequestResponse> {
   const validatedBody = JSON.parse(await encodeConsentJSON("CreateConsentRequest", body));
-  return executeConsentClient({ operationId: "createConsentRequest", environment: context.environment, idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
+  return executeConsentClient({ operationId: "createConsentRequest", environment: context.environment, region: context.region, idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
 }
 
 export async function getConsentRequest(id: string, context: ConsentClientContext, auth: BrowserAuthConfig, options: ConsentClientOptions = {}): Promise<ConsentRequestResponse> {
-  return executeConsentClient({ operationId: "getConsentRequest", environment: context.environment, path: consentRequestPath(id) }, auth, options);
+  return executeConsentClient({ operationId: "getConsentRequest", environment: context.environment, region: context.region, path: consentRequestPath(id) }, auth, options);
 }
 
 export async function decideConsentRequest(id: string, body: DecideConsentRequest, context: ConsentMutationContext, auth: BrowserAuthConfig, options: ConsentClientOptions = {}): Promise<ConsentRequestResponse> {
   const validatedBody = JSON.parse(await encodeConsentJSON("DecideConsentRequest", body));
-  return executeConsentClient({ operationId: "decideConsentRequest", environment: context.environment, path: consentRequestPath(id), idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
+  return executeConsentClient({ operationId: "decideConsentRequest", environment: context.environment, region: context.region, path: consentRequestPath(id), idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
 }

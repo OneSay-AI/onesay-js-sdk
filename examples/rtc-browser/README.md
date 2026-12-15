@@ -102,7 +102,7 @@ It observes one frame and closes its reader; no extra queue or replay is added. 
 `createAgent` calls the existing public facade with the complete selection:
 
 ```json
-{"roomId":"YOUR_ROOM_ID","appSessionId":"YOUR_APP_SESSION_ID","mode":"pipeline","publicationIds":["YOUR_SELECTED_AUDIO_PUBLICATION_ID"],"maxDurationSeconds":45,"idempotencyKey":"YOUR_AGENT_CREATE_KEY"}
+{"roomId":"YOUR_ROOM_ID","appSessionId":"YOUR_APP_SESSION_ID","mode":"pipeline","publicationIds":["YOUR_SELECTED_AUDIO_PUBLICATION_ID"],"idempotencyKey":"YOUR_AGENT_CREATE_KEY"}
 ```
 
 `getAgent` takes `{"roomId":"YOUR_ROOM_ID","agentExecutionId":"YOUR_AGENT_EXECUTION_ID"}`. `stopAgent` adds a distinct `idempotencyKey`. Mode `realtime` is explicit; add `resultProfile:"rtc.transcription.v1"` only when you deliberately request pipeline transcript results. An accepted Agent stop does not prove effective stop. Returned playback is an expiring observation: null stays unknown; native drain and speech completion do not establish human hearing. No Agent is created automatically from a microphone publication.

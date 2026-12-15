@@ -38,12 +38,12 @@ async function executeConsentClient(input, auth, options) {
 }
 export async function createConsentRequest(body, context, auth, options = {}) {
     const validatedBody = JSON.parse(await encodeConsentJSON("CreateConsentRequest", body));
-    return executeConsentClient({ operationId: "createConsentRequest", environment: context.environment, idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
+    return executeConsentClient({ operationId: "createConsentRequest", environment: context.environment, region: context.region, idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
 }
 export async function getConsentRequest(id, context, auth, options = {}) {
-    return executeConsentClient({ operationId: "getConsentRequest", environment: context.environment, path: consentRequestPath(id) }, auth, options);
+    return executeConsentClient({ operationId: "getConsentRequest", environment: context.environment, region: context.region, path: consentRequestPath(id) }, auth, options);
 }
 export async function decideConsentRequest(id, body, context, auth, options = {}) {
     const validatedBody = JSON.parse(await encodeConsentJSON("DecideConsentRequest", body));
-    return executeConsentClient({ operationId: "decideConsentRequest", environment: context.environment, path: consentRequestPath(id), idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
+    return executeConsentClient({ operationId: "decideConsentRequest", environment: context.environment, region: context.region, path: consentRequestPath(id), idempotencyKey: context.idempotencyKey, body: validatedBody }, auth, options);
 }

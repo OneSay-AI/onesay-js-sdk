@@ -188,7 +188,8 @@ export const ERROR_CODES = [
   "agent_profile_invalid",
   "agent_profile_binding_requires_republish",
   "visitor_busy",
-  "capacity_busy"
+  "capacity_busy",
+  "sandbox_not_configured"
 ] as const;
 export const BINARY_AUDIO_HEADER_BYTES = 32 as const;
 export const BINARY_AUDIO_FIELD_OFFSETS = {

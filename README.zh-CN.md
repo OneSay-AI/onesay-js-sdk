@@ -32,7 +32,7 @@
 直接通过HTTPS从GitHub安装：
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.4.0
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.5.0
 ```
 
 使用`git+https://`无需配置GitHub SSH密钥（npm简写`github:`通过SSH拉取）。

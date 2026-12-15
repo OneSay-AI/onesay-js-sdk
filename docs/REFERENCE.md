@@ -19,7 +19,7 @@ embed platform or provider secrets in an application.
 
 ## Region selection (optional)
 
-Omitting `environment` targets Production, and omitting `region` uses that environment's `defaultRegion` from `SDK_REGIONS`. Pass `region` (`"primary"` default, or `"cell2"` for `https://api.onesay.cloud/v1` and `wss://realtime.onesay.cloud/v1`) to `new OneSayClient(...)`, `new BrowserControlClient(...)`, `new ServerControlClient(...)`, `buildBrowserControlRequest(...)`, `buildServerControlRequest(...)`, `buildDeviceAccessTokenExchangeRequest(...)`, `buildDeviceProvisioningExchangeRequest(...)`, `buildRealtimeConnectPlan(environment, ticket, region)`, `new RealtimeClient({ environment, region })`, or `createOneSayTokenSource(...)` (authenticated mode). Unknown, empty, or cross-environment `region` values — and combining `region` with an explicit `baseUrl` or `allowedRealtimeOrigins` — fail closed with `message_invalid`. RTC media connections continue to use the `server_url` returned by the selected region's admission response.
+Omitting `environment` targets Production, and omitting `region` uses that environment's `defaultRegion` from `SDK_REGIONS`. Pass `region` (`"primary"` default, or `"cell2"` for `https://api.onesay.cloud/v1` and `wss://realtime.onesay.cloud/v1`) to `new OneSayClient(...)`, `new BrowserControlClient(...)`, `new ServerControlClient(...)`, `buildBrowserControlRequest(...)`, `buildServerControlRequest(...)`, `buildDeviceAccessTokenExchangeRequest(...)`, `buildDeviceProvisioningExchangeRequest(...)`, `buildRealtimeConnectPlan(environment, ticket, region)`, `new RealtimeClient({ environment, region })`, `createOneSayTokenSource(...)` (authenticated mode), or the context of the Consent helpers (`createConsentRequest`, `getConsentRequest`, `decideConsentRequest` and their `createProtocolConsentRequest`, `getProtocolConsentRequest`, `decideProtocolConsentRequest` forms). Unknown, empty, or cross-environment `region` values — and combining `region` with an explicit `baseUrl` or `allowedRealtimeOrigins` — fail closed with `message_invalid`. RTC media connections continue to use the `server_url` returned by the selected region's admission response.
 
 ## RTC connections
 
@@ -52,7 +52,8 @@ const session = await client.rtc.connect({
 `rtc.connect` is two stages, as LiveKit's own clients are: the connection's
 admission (the token) and the join (`Room.connect`). `rtc.prepare` takes the same
 options and stops after the admission. It returns the admitted `connection`,
-the covered `microphonePublicationId` and the join token's `grants`
+the covered `microphonePublicationId` (`null` when the admission covered no
+microphone) and the join token's `grants`
 (`autoSubscribe`, `canPublishMicrophone`, `canPublishData`: the values the
 session's `capabilities` will report), never connection material. Decide
 what belongs before the join, for example an Agent on that publication, then
@@ -68,6 +69,10 @@ the wait.
 
 ```ts
 const prepared = await client.rtc.prepare({ roomId, appSessionId, microphoneSourceId, idempotencyKey });
+if (prepared.microphonePublicationId === null) {
+  prepared.discard(); // nothing to start the Agent on: drop the admission without joining
+  throw new Error("Connection admission did not return a microphonePublicationId.");
+}
 await client.rtc.agents.create({ roomId, appSessionId, mode: "realtime",
   publicationIds: [prepared.microphonePublicationId], idempotencyKey: agentKey });
 const session = await prepared.join();

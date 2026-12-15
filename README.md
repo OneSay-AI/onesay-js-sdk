@@ -32,7 +32,7 @@ Add OneSay voice to web and Node.js applications: realtime RTC sessions, guest A
 Install directly from GitHub over HTTPS:
 
 ```bash
-npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.4.0
+npm install git+https://github.com/OneSay-AI/onesay-js-sdk.git#v0.5.0
 ```
 
 Using `git+https://` avoids requiring a GitHub SSH key (npm's shorter `github:` syntax fetches over SSH).

@@ -2,6 +2,21 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.5.0 (preview)
+
+### Added
+
+- **Published `sandbox_not_configured` error code.** Added `sandbox_not_configured` (HTTP 503, non-retryable, `resource`) to `ERROR_CODES` for environments without a configured Agent sandbox runtime. Default Contract Protocol 5 (`SPEC_SHA256`) and served Contract Protocols 5–8 remain unchanged.
+
+### Fixed
+
+- **Generated Consent helpers accept and honor `region`.** `createConsentRequest`, `getConsentRequest`, and `decideConsentRequest` now accept an optional `region` in `ConsentClientContext` (matching `createProtocolConsentRequest`, `getProtocolConsentRequest`, and `decideProtocolConsentRequest`) and route Consent requests to that region's Control API endpoint, refusing undeclared or conflicting regions before any Control request is sent.
+- **Quickstart and reference alignment.** `docs/QUICKSTART.md` and `docs/QUICKSTART.zh-CN.md` now follow the pre-join `client.rtc.prepare()` + `prepared.join()` order (handling late joins as `grant_missing`), subscribe to `session.audio.onAgentStatesChanged` instead of polling `client.rtc.agents.get` every 2 seconds, and omit `maxDurationSeconds` from samples; `docs/REFERENCE.md` adds a strict-null-safe check on `prepared.microphonePublicationId` before starting the Agent.
+
+### Known issues
+
+- A `mute()` or `unmute()` that fails ends the microphone's publication: publish it again.
+
 ## 0.4.0 (preview)
 
 ### Added
